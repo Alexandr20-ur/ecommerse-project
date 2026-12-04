@@ -23,6 +23,7 @@ export function setupRouterGuards(router: Router) {
                 return {name: 'login'}
             }
 
+            console.log(to.meta.requiresAdmin, userStore.user?.role)
             // 4. Дополнительная проверка на роль админа
             if (to.meta.requiresAdmin && userStore.user?.role !== 'admin') {
                 // Можно редиректить на главную или страницу "Доступ запрещен"

@@ -2,11 +2,12 @@ package auth
 
 import (
 	"ecommerce/internal/auth/dto"
+	"ecommerce/internal/helpers"
 	"ecommerce/internal/response"
 	"ecommerce/pkg/log"
 	"encoding/json"
-	"fmt"
 	"net/http"
+	"time"
 )
 
 type Handler struct {
@@ -41,7 +42,17 @@ func (h *Handler) handlerAuth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resp.Token = token
+	http.SetCookie(w, &http.Cookie{
+		Name:     "access_token",
+		Value:    token,
+		HttpOnly: true,
+		Secure:   false,                // Только по https (в prod)
+		SameSite: http.SameSiteLaxMode, // Защита от CSRF
+		Path:     "/",
+		MaxAge:   int(helpers.ParseDuration("JWT_ACCESS_TTL", 1*time.Hour)), //Время жизни в секундах (должно совпадать с TTL токена
+	})
+
+	resp.Msg = "Success"
 	response.WriteJson(w, http.StatusOK, resp)
 	return
 }
@@ -67,22 +78,29 @@ func (h *Handler) handlerRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fmt.Fprintf(w, "OK")
+	response.WriteJson(w, http.StatusOK, "Successfully register user")
 }
 
 // Проверка полученного токена пользователя
 func (h *Handler) handlerCheckJWT(w http.ResponseWriter, r *http.Request) {
-	jwtToken := r.Header.Get("Authorization")
-	if jwtToken == "" {
-		h.logger.Error("Failder to parse token")
-		response.WriteJson(w, http.StatusUnauthorized, "Failder to parse token")
+	jwtToken, err := r.Cookie("access_token")
+
+	if err != nil {
+		h.logger.Error("Failder to parse token:" + err.Error())
+		response.WriteJson(w, http.StatusUnauthorized, "Failed to parse token:"+err.Error())
 		return
 	}
 
-	user, err := h.service.CheckToken(r.Context(), jwtToken)
+	if jwtToken.Value == "" {
+		h.logger.Error("Fielder to parse token")
+		response.WriteJson(w, http.StatusUnauthorized, "Fielder to parse token")
+		return
+	}
+
+	user, err := h.service.CheckToken(r.Context(), jwtToken.Value)
 	if err != nil {
-		h.logger.Error("Failder to check token:" + err.Error())
-		response.WriteJson(w, http.StatusUnauthorized, "Failder to check token")
+		h.logger.Error("Fielder to check token:" + err.Error())
+		response.WriteJson(w, http.StatusUnauthorized, "Fielder to check token")
 		return
 	}
 

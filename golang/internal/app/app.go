@@ -12,6 +12,13 @@ import (
 	"time"
 )
 
+type AppContainer struct {
+	Services   *Services
+	Modules    *Modules
+	Handlers   *myhttp.Handlers
+	JWTManager *jwt.JWTManager
+}
+
 func Run() error {
 	logger, err := mylog.New("app.log")
 	if err != nil {
@@ -35,22 +42,13 @@ func Run() error {
 
 	defer pool.Close()
 
-	jwtManager, err := jwt.NewJWTManager(&cfg.JWT)
-
-	if err != nil {
-		return err
-	}
-
 	repos := newRepositories(pool)
-	services := newServices(repos, cfg, logger, jwtManager)
-	handlers := newHandlers(services, logger)
-
-	modules := newModules(handlers)
+	container := initApp(repos, cfg, logger)
 
 	router := myhttp.NewRouter(
-		modules.All(),
+		container.Modules.All(),
 		publicMiddlewares(),
-		protectedMiddlewares(jwtManager),
+		protectedMiddlewares(container.JWTManager),
 	)
 
 	handler := middleware.Chain(

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"ecommerce/internal/helpers"
 	"ecommerce/pkg/log"
 	"os"
 	"time"
@@ -12,6 +13,7 @@ type Config struct {
 	DB    DBConfig
 	Redis RedisConfig
 	JWT   JWTConfig
+	VK    VKConfig
 }
 
 type DBConfig struct {
@@ -36,6 +38,12 @@ type JWTConfig struct {
 	Leeway          time.Duration
 }
 
+type VKConfig struct {
+	VKApiEndpoint string
+	VKApiVersion  string
+	AccessToken   string
+}
+
 func (config *Config) LoadConfig(logger *log.Logger) error {
 	err := godotenv.Load()
 	if err != nil {
@@ -53,10 +61,16 @@ func (config *Config) LoadConfig(logger *log.Logger) error {
 
 	config.JWT = JWTConfig{
 		Secret:          os.Getenv("JWT_SECRET"),
-		AccessTTL:       time.Hour,
-		RefreshTTL:      time.Hour,
+		AccessTTL:       helpers.ParseDuration("JWT_ACCESS_TTL", 1*time.Hour),
+		RefreshTTL:      helpers.ParseDuration("JWT_REFRESH_TTL", 1*time.Hour),
 		Leeway:          30 * time.Second,
 		RefreshRotation: true,
+	}
+
+	config.VK = VKConfig{
+		VKApiEndpoint: os.Getenv("VK_API_ENDPOINT"),
+		VKApiVersion:  os.Getenv("VK_API_VERSION"),
+		AccessToken:   os.Getenv("VK_ACCESS_TOKEN"),
 	}
 	return nil
 }

@@ -25,6 +25,7 @@ services:
       context: ./golang
       dockerfile: ../infra/golang/Dockerfile
     container_name: go-app-ecommerce
+    init: true
     working_dir: /app
     volumes:
       - ./golang:/app

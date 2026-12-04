@@ -15,7 +15,6 @@ export interface IUser {
 
 interface UserState {
     user: IUser | null
-    token: string | null
     isAuthenticated: boolean
     isLoading: boolean
 }
@@ -23,7 +22,6 @@ interface UserState {
 export const useUserStore = defineStore('user', {
     state: (): UserState => ({
         user: null,
-        token: localStorage.getItem('accessToken') || null,
         isAuthenticated: false,
         isLoading: true,
     }),
@@ -60,11 +58,6 @@ export const useUserStore = defineStore('user', {
         },
 
         async checkAuth(): Promise<void> {
-            if (!this.token) {
-                this.isLoading = false
-                return
-            }
-
             try {
                 // Бэкенд отдает плоский объект IUser
                 const response = await apiClient.get<IUser>('/me')
@@ -85,9 +78,6 @@ export const useUserStore = defineStore('user', {
                     email,
                     password,
                 })
-
-                this.token = response.data.token
-                localStorage.setItem('accessToken', response.data.token)
 
                 // Сразу проверяем токен и подтягиваем юзера
                 await this.checkAuth()
@@ -122,10 +112,8 @@ export const useUserStore = defineStore('user', {
         },
 
         logout(): void {
-            this.token = null
             this.user = null
             this.isAuthenticated = false
-            localStorage.removeItem('accessToken')
         },
     },
 })

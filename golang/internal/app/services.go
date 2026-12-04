@@ -2,20 +2,37 @@ package app
 
 import (
 	"ecommerce/internal/auth"
-	"ecommerce/internal/config"
 	"ecommerce/internal/jwt"
 	"ecommerce/internal/product"
-	"ecommerce/pkg/log"
+	"ecommerce/internal/vk"
+	"ecommerce/pkg/vk/client"
+
+	"github.com/google/wire"
+)
+
+// ServiceSet Набор провайдеров, которые переиспользуются
+var ServiceSet = wire.NewSet(
+	jwt.NewJWTManager,
+	vkClient.NewClient,
+	vk.NewService,
+	auth.NewAuthService,
+	product.NewService,
 )
 
 type Services struct {
 	Auth    *auth.Service
 	Product *product.Service
+	VK      *vk.Service
 }
 
-func newServices(repos *Repositories, cfg *config.Config, logger *log.Logger, jwtManager *jwt.JWTManager) *Services {
+func NewServices(
+	authService *auth.Service,
+	productService *product.Service,
+	vk *vk.Service,
+) *Services {
 	return &Services{
-		Auth:    auth.NewAuthService(repos.User, logger, jwtManager),
-		Product: product.NewService(repos.Product, logger),
+		Auth:    authService,
+		Product: productService,
+		VK:      vk,
 	}
 }

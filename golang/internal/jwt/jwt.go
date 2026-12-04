@@ -67,18 +67,18 @@ func (m *JWTManager) ParseToken(tokenString string) (*JwtClaims, error) {
 }
 
 // NewJWTManager Construct
-func NewJWTManager(cfg *config.JWTConfig) (*JWTManager, error) {
+func NewJWTManager(cfg *config.JWTConfig) *JWTManager {
 	lenSecret := len(cfg.Secret)
 	if lenSecret < 32 {
-		return nil, fmt.Errorf("jwt: secret key must be at least 32 bytes, got %d", lenSecret)
+		panic(fmt.Sprintf("jwt: secret key must be at least 32 bytes, got %d", lenSecret))
 	}
 
 	if cfg.AccessTTL <= 0 {
-		return nil, fmt.Errorf("jwt: ttl must be positive, got %v", cfg.AccessTTL)
+		panic(fmt.Sprintf("jwt: ttl must be positive, got %v", cfg.AccessTTL))
 	}
 
 	return &JWTManager{
 		secretKey: []byte(cfg.Secret),
 		config:    cfg,
-	}, nil
+	}
 }

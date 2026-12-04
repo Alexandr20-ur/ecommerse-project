@@ -8,7 +8,6 @@ import (
 	apperrors "ecommerce/internal/errors"
 	"ecommerce/internal/jwt"
 	"ecommerce/pkg/log"
-	"strings"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -76,16 +75,7 @@ func (s Service) Register(ctx context.Context, userForm *dto.UserForm) error {
 }
 
 func (s Service) CheckToken(ctx context.Context, jwtToken string) (*domain.User, error) {
-	parts := strings.SplitN(jwtToken, " ", 2)
-
-	// Проверяем, что формат верный: "Bearer <token>"
-	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
-		return nil, apperrors.ErrInvalidCredentials
-	}
-
-	tokenString := parts[1]
-
-	claims, err := s.jwtManager.ParseToken(tokenString)
+	claims, err := s.jwtManager.ParseToken(jwtToken)
 	if err != nil {
 		s.logger.Error("Failder to parse token:" + err.Error())
 		return nil, apperrors.ErrInvalidCredentials

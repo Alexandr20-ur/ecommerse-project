@@ -2,14 +2,15 @@ package app
 
 import (
 	"ecommerce/internal/auth"
-	myhttp "ecommerce/internal/http"
+	"ecommerce/internal/http"
 	"ecommerce/internal/product"
-	"ecommerce/pkg/log"
+	"ecommerce/internal/vk"
 )
 
-func newHandlers(services *Services, logger *log.Logger) *myhttp.Handlers {
-	return &myhttp.Handlers{
-		Auth:    auth.NewAuthHandler(logger, services.Auth),
-		Product: product.NewHandler(logger, services.Product),
+func newHandlers(auth *auth.Handler, product *product.Handler, vk *vk.Handler) *http.Handlers {
+	return &http.Handlers{
+		Auth:    auth,
+		Product: product,
+		Vk:      vk,
 	}
 }
