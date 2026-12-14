@@ -6,5 +6,6 @@
         <function importPath="ecommerce/pkg/database" name="NewPool" />
       </functions>
     </inspection_tool>
+    <inspection_tool class="GoMaybeNil" enabled="false" level="WARNING" enabled_by_default="false" />
   </profile>
 </component>

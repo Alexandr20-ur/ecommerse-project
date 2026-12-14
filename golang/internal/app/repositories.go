@@ -3,6 +3,8 @@ package app
 import (
 	"ecommerce/internal/auth"
 	"ecommerce/internal/product"
+	"ecommerce/internal/vk/repositories"
+	"ecommerce/pkg/database"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -10,11 +12,16 @@ import (
 type Repositories struct {
 	User    *auth.UserRepository
 	Product *product.Repository
+	VkUser  *repositories.UserRepository
+	VkCar   *repositories.CarRepository
 }
 
 func newRepositories(pool *pgxpool.Pool) *Repositories {
+	base := database.NewBaseRepository(pool)
 	return &Repositories{
-		User:    auth.NewUserRepository(pool),
-		Product: product.NewRepository(pool),
+		User:    auth.NewUserRepository(base),
+		Product: product.NewRepository(base),
+		VkUser:  repositories.NewUserRepository(base),
+		VkCar:   repositories.NewCarRepository(base),
 	}
 }

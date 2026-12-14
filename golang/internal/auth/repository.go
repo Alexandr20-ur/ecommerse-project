@@ -8,15 +8,14 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type UserRepository struct {
-	pool *pgxpool.Pool
+	*database.BaseRepository
 }
 
-func NewUserRepository(pool *pgxpool.Pool) *UserRepository {
-	return &UserRepository{pool}
+func NewUserRepository(base *database.BaseRepository) *UserRepository {
+	return &UserRepository{base}
 }
 
 func (r UserRepository) Create(ctx context.Context, user *domain.User) error {
@@ -30,7 +29,8 @@ func (r UserRepository) Create(ctx context.Context, user *domain.User) error {
             $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
         )
     `
-	_, err := r.pool.Exec(
+
+	_, err := r.Pool().Exec(
 		ctx,
 		query,
 		user.ID,
@@ -85,7 +85,7 @@ func (r UserRepository) findOne(ctx context.Context, field string, value any) (*
 
 	var u domain.User
 
-	err = r.pool.QueryRow(ctx, query, args...).Scan(
+	err = r.Pool().QueryRow(ctx, query, args...).Scan(
 		&u.ID,
 		&u.Email,
 		&u.Phone,

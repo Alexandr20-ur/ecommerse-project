@@ -42,6 +42,7 @@ type VKConfig struct {
 	VKApiEndpoint string
 	VKApiVersion  string
 	AccessToken   string
+	VKApiToken    string
 }
 
 func (config *Config) LoadConfig(logger *log.Logger) error {
@@ -71,6 +72,7 @@ func (config *Config) LoadConfig(logger *log.Logger) error {
 		VKApiEndpoint: os.Getenv("VK_API_ENDPOINT"),
 		VKApiVersion:  os.Getenv("VK_API_VERSION"),
 		AccessToken:   os.Getenv("VK_ACCESS_TOKEN"),
+		VKApiToken:    os.Getenv("VK_API_TOKEN"),
 	}
 	return nil
 }

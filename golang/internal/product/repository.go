@@ -3,24 +3,23 @@ package product
 import (
 	"context"
 	"ecommerce/internal/product/domain"
+	"ecommerce/pkg/database"
 	"errors"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type Repository struct {
-	pool *pgxpool.Pool
+	*database.BaseRepository
 }
 
-func NewRepository(pool *pgxpool.Pool) *Repository {
-	return &Repository{pool: pool}
+func NewRepository(base *database.BaseRepository) *Repository {
+	return &Repository{base}
 }
 
 func (r Repository) Create(ctx context.Context, product *domain.Product) error {
 	query := `INSERT INTO products (id, name, description, price, stock, created_at, updated_at) 
 				values ($1, $2, $3, $4, $5, $6, $7)`
 
-	_, err := r.pool.Exec(
+	_, err := r.Pool().Exec(
 		ctx,
 		query,
 		product.ID,

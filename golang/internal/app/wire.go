@@ -10,6 +10,7 @@ import (
 	"ecommerce/internal/vk"
 	"ecommerce/pkg/log"
 	vkClient "ecommerce/pkg/vk/client"
+	"ecommerce/pkg/vk/templates"
 
 	"github.com/google/wire"
 )
@@ -23,6 +24,7 @@ func initApp(
 		// 1. Провайдеры для инфраструктуры
 		jwt.NewJWTManager,
 		vkClient.NewClient,
+		templates.New,
 
 		// 2. Провайдеры для сервисов
 		auth.NewAuthService,
@@ -31,6 +33,7 @@ func initApp(
 		NewServices,
 
 		// 3. Обработчики
+		vk.NewProcessor,
 		auth.NewAuthHandler,
 		product.NewHandler,
 		vk.NewHandler,
@@ -44,7 +47,7 @@ func initApp(
 
 		// 4. Как достать нужные поля для зависимостей
 		wire.FieldsOf(new(*config.Config), "JWT", "VK"),
-		wire.FieldsOf(new(*Repositories), "Product", "User"),
+		wire.FieldsOf(new(*Repositories), "Product", "User", "VkUser", "VkCar"),
 		wire.Struct(new(AppContainer), "*"),
 	)
 
