@@ -41,13 +41,23 @@ func (s *BaseService) SendMessage(
 	text string,
 	keyboard *dto.Keyboard,
 ) error {
+	return s.SendMessageWithAttachment(ctx, userID, peerID, text, "", keyboard)
+}
 
+// SendMessageWithAttachment — messages.send с опциональным attachment (doc… / photo…).
+func (s *BaseService) SendMessageWithAttachment(
+	ctx context.Context,
+	userID, peerID int,
+	text, attachment string,
+	keyboard *dto.Keyboard,
+) error {
 	messageParams := dto.MessageParams{
-		UserID:   userID,
-		PeerID:   peerID,
-		Message:  text,
-		RandomID: 0,
-		V:        s.config.VKApiVersion,
+		UserID:     userID,
+		PeerID:     peerID,
+		Message:    text,
+		RandomID:   0,
+		V:          s.config.VKApiVersion,
+		Attachment: attachment,
 	}
 
 	if keyboard != nil {

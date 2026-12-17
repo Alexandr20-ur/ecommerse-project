@@ -71,47 +71,128 @@ func (s *AdminService) BuildAdminKeyboard() *dto.Keyboard {
 	}
 }
 
-// BuildBookingActionsKeyboard — действия по карточке записи.
-func (s *AdminService) BuildBookingActionsKeyboard(appointmentID uuid.UUID) *dto.Keyboard {
+// BuildBookingActionsKeyboard — действия по карточке в зависимости от статуса.
+func (s *AdminService) BuildBookingActionsKeyboard(appointmentID uuid.UUID, status string) *dto.Keyboard {
 	id := appointmentID.String()
+	kb := &dto.Keyboard{Inline: true}
+
+	switch status {
+	case domain.AppointmentStatusPending:
+		kb.Buttons = append(kb.Buttons, []dto.Button{
+			{
+				Action: dto.Action{
+					Type:  "callback",
+					Label: "✅ Подтвердить",
+					Payload: helpers.MakePayload(map[string]string{
+						"action": enums.AdminConfirm.String(),
+						"id":     id,
+					}),
+				},
+			},
+			{
+				Action: dto.Action{
+					Type:  "callback",
+					Label: "❌ Отменить",
+					Payload: helpers.MakePayload(map[string]string{
+						"action": enums.AdminCancel.String(),
+						"id":     id,
+					}),
+				},
+			},
+		})
+	case domain.AppointmentStatusConfirmed:
+		kb.Buttons = append(kb.Buttons, []dto.Button{
+			{
+				Action: dto.Action{
+					Type:  "callback",
+					Label: "✅ Завершить работы",
+					Payload: helpers.MakePayload(map[string]string{
+						"action": enums.AdminComplete.String(),
+						"id":     id,
+					}),
+				},
+			},
+			{
+				Action: dto.Action{
+					Type:  "callback",
+					Label: "❌ Отменить",
+					Payload: helpers.MakePayload(map[string]string{
+						"action": enums.AdminCancel.String(),
+						"id":     id,
+					}),
+				},
+			},
+		})
+	}
+
+	kb.Buttons = append(kb.Buttons, []dto.Button{
+		{
+			Action: dto.Action{
+				Type:  "callback",
+				Label: "✉️ Написать клиенту",
+				Payload: helpers.MakePayload(map[string]string{
+					"action": enums.AdminMessage.String(),
+					"id":     id,
+				}),
+			},
+		},
+	})
+
+	return kb
+}
+
+// BuildActWorksKeyboard — завершить ввод работ.
+func (s *AdminService) BuildActWorksKeyboard() *dto.Keyboard {
+	return &dto.Keyboard{
+		Inline: true,
+		Buttons: [][]dto.Button{{
+			{
+				Action: dto.Action{
+					Type:    "callback",
+					Label:   "Готово — к запчастям",
+					Payload: helpers.MakePayload(map[string]string{"action": enums.AdminActDoneWorks.String()}),
+				},
+			},
+		}},
+	}
+}
+
+// BuildActPartsKeyboard — завершить/пропустить запчасти.
+func (s *AdminService) BuildActPartsKeyboard() *dto.Keyboard {
 	return &dto.Keyboard{
 		Inline: true,
 		Buttons: [][]dto.Button{
-			{
-				{
-					Action: dto.Action{
-						Type:  "callback",
-						Label: "✅ Подтвердить",
-						Payload: helpers.MakePayload(map[string]string{
-							"action": enums.AdminConfirm.String(),
-							"id":     id,
-						}),
-					},
+			{{
+				Action: dto.Action{
+					Type:    "callback",
+					Label:   "Готово — к чеку",
+					Payload: helpers.MakePayload(map[string]string{"action": enums.AdminActDoneParts.String()}),
 				},
-				{
-					Action: dto.Action{
-						Type:  "callback",
-						Label: "❌ Отменить",
-						Payload: helpers.MakePayload(map[string]string{
-							"action": enums.AdminCancel.String(),
-							"id":     id,
-						}),
-					},
+			}},
+			{{
+				Action: dto.Action{
+					Type:    "callback",
+					Label:   "Без запчастей",
+					Payload: helpers.MakePayload(map[string]string{"action": enums.AdminActSkipParts.String()}),
 				},
-			},
-			{
-				{
-					Action: dto.Action{
-						Type:  "callback",
-						Label: "✉️ Написать клиенту",
-						Payload: helpers.MakePayload(map[string]string{
-							"action": enums.AdminMessage.String(),
-							"id":     id,
-						}),
-					},
-				},
-			},
+			}},
 		},
+	}
+}
+
+// BuildActReceiptKeyboard — пропуск фото чека.
+func (s *AdminService) BuildActReceiptKeyboard() *dto.Keyboard {
+	return &dto.Keyboard{
+		Inline: true,
+		Buttons: [][]dto.Button{{
+			{
+				Action: dto.Action{
+					Type:    "callback",
+					Label:   "Пропустить чек",
+					Payload: helpers.MakePayload(map[string]string{"action": enums.AdminActSkipReceipt.String()}),
+				},
+			},
+		}},
 	}
 }
 

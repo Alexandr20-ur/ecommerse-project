@@ -22,6 +22,9 @@ const (
 	BookingSelectSlot State = "booking_select_slot" // Ждём ввод даты записи (ДД.ММ.ГГГГ)
 	BookingWorkText   State = "booking_work_text"   // Ждём текст желаемых работ
 	AdminMessageUser  State = "admin_message_user"  // Админ пишет клиенту
+	AdminActWork      State = "admin_act_work"      // Ввод строк работ акта
+	AdminActPart      State = "admin_act_part"      // Ввод строк запчастей
+	AdminActReceipt   State = "admin_act_receipt"   // Фото чека
 )
 
 func (s State) String() string {

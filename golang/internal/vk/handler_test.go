@@ -51,6 +51,7 @@ func newTestHandler(t *testing.T, proc MessageProcessor) *Handler {
 		testLogger(t),
 		proc,
 		&config.VKConfig{AccessToken: testSecret},
+		nil,
 	)
 }
 

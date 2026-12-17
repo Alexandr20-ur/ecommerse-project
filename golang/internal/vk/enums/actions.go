@@ -27,6 +27,12 @@ const (
 	AdminConfirm          Action = "AdminConfirm"
 	AdminCancel           Action = "AdminCancel"
 	AdminMessage          Action = "AdminMessage"
+	AdminComplete         Action = "AdminComplete"
+	AdminActDoneWorks     Action = "AdminActDoneWorks"
+	AdminActDoneParts     Action = "AdminActDoneParts"
+	AdminActSkipParts     Action = "AdminActSkipParts"
+	AdminActSkipReceipt   Action = "AdminActSkipReceipt"
+	DownloadActPDF        Action = "DownloadActPDF"
 )
 
 func (a Action) String() string {
@@ -37,7 +43,9 @@ func (a Action) String() string {
 func (a Action) IsAdminAction() bool {
 	switch a {
 	case AdminBookingsToday, AdminBookingsUpcoming, AdminFreeSlots,
-		AdminOpenBooking, AdminConfirm, AdminCancel, AdminMessage:
+		AdminOpenBooking, AdminConfirm, AdminCancel, AdminMessage,
+		AdminComplete, AdminActDoneWorks, AdminActDoneParts,
+		AdminActSkipParts, AdminActSkipReceipt:
 		return true
 	default:
 		return false

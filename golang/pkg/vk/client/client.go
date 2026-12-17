@@ -34,6 +34,7 @@ type Client struct {
 	accessToken string
 	apiVersion  string
 	vkApiToken  string
+	groupID     int
 	logger      *log.Logger
 }
 
@@ -55,6 +56,7 @@ func NewClient(config *config.VKConfig, logger *log.Logger) *Client {
 		apiVersion:  config.VKApiVersion,
 		accessToken: config.AccessToken,
 		vkApiToken:  config.VKApiToken,
+		groupID:     config.GroupID,
 		logger:      logger,
 	}
 }

@@ -65,6 +65,9 @@ func (p *Processor) stateHandlers() map[enums.State]stateHandler {
 		enums.BookingSelectSlot: p.bookingHandler.HandleBookingSelectSlot,
 		enums.BookingWorkText:   p.bookingHandler.HandleBookingWorkText,
 		enums.AdminMessageUser:  p.requireAdminState(p.adminHandler.HandleAdminMessageUser),
+		enums.AdminActWork:      p.requireAdminState(p.adminHandler.HandleActWorkLine),
+		enums.AdminActPart:      p.requireAdminState(p.adminHandler.HandleActPartLine),
+		enums.AdminActReceipt:   p.requireAdminState(p.adminHandler.HandleActReceiptPhoto),
 	}
 }
 
@@ -79,8 +82,9 @@ func (p *Processor) actionHandlers() map[enums.Action]actionHandler {
 		enums.SelectWorkOil:        p.bookingHandler.HandleSelectWorkOil,
 		enums.SelectWorkInspection: p.bookingHandler.HandleSelectWorkInspection,
 		enums.SelectWorkCustom:     p.bookingHandler.HandleSelectWorkCustom,
-		enums.ShowHome:             p.userHandler.HandleShowHome,
-		enums.ShowActs:             p.userHandler.HandleShowActs,
+		enums.ShowHome:       p.userHandler.HandleShowHome,
+		enums.ShowActs:       p.userHandler.HandleShowActs,
+		enums.DownloadActPDF: p.userHandler.HandleDownloadActPDF,
 
 		enums.AdminBookingsToday:    p.requireAdmin(p.adminHandler.HandleBookingsToday),
 		enums.AdminBookingsUpcoming: p.requireAdmin(p.adminHandler.HandleBookingsUpcoming),
@@ -89,6 +93,11 @@ func (p *Processor) actionHandlers() map[enums.Action]actionHandler {
 		enums.AdminConfirm:          p.requireAdmin(p.adminHandler.HandleConfirm),
 		enums.AdminCancel:           p.requireAdmin(p.adminHandler.HandleCancel),
 		enums.AdminMessage:          p.requireAdmin(p.adminHandler.HandleMessage),
+		enums.AdminComplete:         p.requireAdmin(p.adminHandler.HandleComplete),
+		enums.AdminActDoneWorks:     p.requireAdmin(p.adminHandler.HandleActDoneWorks),
+		enums.AdminActDoneParts:     p.requireAdmin(p.adminHandler.HandleActDoneParts),
+		enums.AdminActSkipParts:     p.requireAdmin(p.adminHandler.HandleActSkipParts),
+		enums.AdminActSkipReceipt:   p.requireAdmin(p.adminHandler.HandleActSkipReceipt),
 	}
 }
 

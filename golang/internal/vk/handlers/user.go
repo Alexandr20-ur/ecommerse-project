@@ -6,6 +6,7 @@ import (
 	"ecommerce/pkg/log"
 	"ecommerce/pkg/vk/dto"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 )
@@ -28,11 +29,19 @@ type UserCarLookup interface {
 	FindCar(ctx context.Context, userID uuid.UUID) (*domain.Car, error)
 }
 
+// UserActsService — список актов и выдача PDF.
+type UserActsService interface {
+	ListForUser(ctx context.Context, vkUserID int) ([]domain.ActListItem, error)
+	BuildActsKeyboard(acts []domain.ActListItem) *dto.Keyboard
+	SendActPDFToUser(ctx context.Context, vkUserID int, actID uuid.UUID) error
+}
+
 type UserHandler struct {
 	logger      *log.Logger
 	userService UserLookup
 	carService  UserCarLookup
 	homeService HomeScreen
+	actService  UserActsService
 }
 
 func NewUserHandler(
@@ -40,12 +49,14 @@ func NewUserHandler(
 	userService UserLookup,
 	carService UserCarLookup,
 	homeService HomeScreen,
+	actService UserActsService,
 ) *UserHandler {
 	return &UserHandler{
 		logger:      logger,
 		userService: userService,
 		carService:  carService,
 		homeService: homeService,
+		actService:  actService,
 	}
 }
 
@@ -74,10 +85,47 @@ func (h *UserHandler) HandleShowHome(ctx context.Context, event *dto.MessageEven
 	return h.homeService.SendHome(ctx, event.UserID, event.PeerID)
 }
 
-// HandleShowActs — заглушка списка актов.
+// HandleShowActs — список актов клиента.
 func (h *UserHandler) HandleShowActs(ctx context.Context, event *dto.MessageEventObject) error {
-	return h.homeService.SendMessage(ctx, event.UserID, event.PeerID,
-		"История актов скоро будет доступна. Напишите /start, чтобы вернуться на главную.", nil)
+	if h.actService == nil {
+		return h.homeService.SendMessage(ctx, event.UserID, event.PeerID,
+			"История актов временно недоступна.", nil)
+	}
+	acts, err := h.actService.ListForUser(ctx, event.UserID)
+	if err != nil {
+		return fmt.Errorf("[HandleShowActs]: %w", err)
+	}
+	if len(acts) == 0 {
+		return h.homeService.SendMessage(ctx, event.UserID, event.PeerID,
+			"Пока нет актов. Они появятся после визита в сервис.", nil)
+	}
+
+	var b strings.Builder
+	b.WriteString("Ваши акты:\n")
+	for _, a := range acts {
+		b.WriteString("• ")
+		b.WriteString(a.Display())
+		b.WriteByte('\n')
+	}
+	b.WriteString("\nВыберите акт, чтобы скачать PDF:")
+	return h.homeService.SendMessage(ctx, event.UserID, event.PeerID, b.String(), h.actService.BuildActsKeyboard(acts))
+}
+
+// HandleDownloadActPDF — отправка PDF акта документом в диалог.
+func (h *UserHandler) HandleDownloadActPDF(ctx context.Context, event *dto.MessageEventObject) error {
+	if h.actService == nil || event.Payload.ID == "" {
+		return h.homeService.SendMessage(ctx, event.UserID, event.PeerID, "Акт не найден.", nil)
+	}
+	id, err := uuid.Parse(event.Payload.ID)
+	if err != nil {
+		return h.homeService.SendMessage(ctx, event.UserID, event.PeerID, "Некорректный акт.", nil)
+	}
+	if err := h.actService.SendActPDFToUser(ctx, event.UserID, id); err != nil {
+		h.logger.Error("[HandleDownloadActPDF] " + err.Error())
+		return h.homeService.SendMessage(ctx, event.UserID, event.PeerID,
+			"Не удалось отправить PDF. Попробуйте позже.", nil)
+	}
+	return nil
 }
 
 // HandleIdle — пользователь в idle написал текст: возвращаем на главную.

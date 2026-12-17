@@ -55,6 +55,7 @@ func TestProcessor_ActionHandlersRegistered(t *testing.T) {
 		enums.SelectWorkCustom,
 		enums.ShowHome,
 		enums.ShowActs,
+		enums.DownloadActPDF,
 		enums.AdminBookingsToday,
 		enums.AdminBookingsUpcoming,
 		enums.AdminFreeSlots,
@@ -62,6 +63,11 @@ func TestProcessor_ActionHandlersRegistered(t *testing.T) {
 		enums.AdminConfirm,
 		enums.AdminCancel,
 		enums.AdminMessage,
+		enums.AdminComplete,
+		enums.AdminActDoneWorks,
+		enums.AdminActDoneParts,
+		enums.AdminActSkipParts,
+		enums.AdminActSkipReceipt,
 	}
 
 	for _, action := range required {
@@ -91,6 +97,9 @@ func TestProcessor_StateHandlersRoutedToEntities(t *testing.T) {
 		enums.BookingSelectSlot,
 		enums.BookingWorkText,
 		enums.AdminMessageUser,
+		enums.AdminActWork,
+		enums.AdminActPart,
+		enums.AdminActReceipt,
 	}
 
 	for _, state := range required {

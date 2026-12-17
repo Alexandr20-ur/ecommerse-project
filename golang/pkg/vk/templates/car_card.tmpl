@@ -7,7 +7,7 @@
 ▫️▫️▫️▫️▫️▫️▫️▫️▫️▫️
 🛠 ИСТОРИЯ ТО:
 {{ if .History -}}
-{{ range .History }}• {{ .Date }} — {{ .Description }}
+{{ range .History }}• {{ .Date.Format "02.01.2006" }} — {{ .Description }}
 {{ end -}}
 {{ else -}}
 Пока пусто — записи появятся после обслуживания.

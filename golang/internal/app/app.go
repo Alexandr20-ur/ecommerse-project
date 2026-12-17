@@ -43,7 +43,10 @@ func Run() error {
 	defer pool.Close()
 
 	repos := newRepositories(pool)
-	container := initApp(repos, cfg, logger)
+	container, err := initApp(repos, cfg, logger)
+	if err != nil {
+		return err
+	}
 
 	router := myhttp.NewRouter(
 		container.Modules.All(),

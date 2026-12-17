@@ -66,12 +66,18 @@ func (s *CarService) AddCar(ctx context.Context, q database.Querier, FromID int)
 	return car, nil
 }
 
-// FindCar - Получение авто по пользователю
+// FindCar - Получение авто по пользователю (с историей ТО).
 func (s *CarService) FindCar(ctx context.Context, FromID uuid.UUID) (*domain.Car, error) {
 	car, err := s.carRepository.FindByUserID(ctx, s.carRepository.Pool(), FromID)
 	if err != nil {
 		return nil, fmt.Errorf("[FindCar]: DB Query timed out waiting for car: %w", err)
 	}
+
+	history, err := s.carRepository.ListHistoryByCarID(ctx, s.carRepository.Pool(), car.ID, 20)
+	if err != nil {
+		return nil, fmt.Errorf("[FindCar] history: %w", err)
+	}
+	car.History = history
 
 	return car, nil
 }

@@ -4,16 +4,20 @@ import (
 	"ecommerce/internal/helpers"
 	"ecommerce/pkg/log"
 	"os"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/joho/godotenv"
 )
 
 type Config struct {
-	DB    DBConfig
-	Redis RedisConfig
-	JWT   JWTConfig
-	VK    VKConfig
+	DB      DBConfig
+	Redis   RedisConfig
+	JWT     JWTConfig
+	VK      VKConfig
+	S3      S3Config
+	Service ServiceConfig
 }
 
 type DBConfig struct {
@@ -43,6 +47,22 @@ type VKConfig struct {
 	VKApiVersion  string
 	AccessToken   string
 	VKApiToken    string
+	GroupID       int // ID сообщества (без минуса), если бот на community token
+}
+
+type S3Config struct {
+	Endpoint  string
+	AccessKey string
+	SecretKey string
+	Bucket    string
+	UseSSL    bool
+}
+
+type ServiceConfig struct {
+	Name           string
+	City           string
+	PublicBaseURL  string // публичный URL бота (ngrok/домен) для ссылок на PDF
+	DownloadSecret string // HMAC для ссылок на PDF (обычно JWT_SECRET)
 }
 
 func (config *Config) LoadConfig(logger *log.Logger) error {
@@ -68,11 +88,41 @@ func (config *Config) LoadConfig(logger *log.Logger) error {
 		RefreshRotation: true,
 	}
 
+	var vkGroupID int
+	if g := strings.TrimSpace(os.Getenv("VK_GROUP_ID")); g != "" {
+		if n, err := strconv.Atoi(g); err == nil {
+			vkGroupID = n
+		}
+	}
 	config.VK = VKConfig{
 		VKApiEndpoint: os.Getenv("VK_API_ENDPOINT"),
 		VKApiVersion:  os.Getenv("VK_API_VERSION"),
 		AccessToken:   os.Getenv("VK_ACCESS_TOKEN"),
 		VKApiToken:    os.Getenv("VK_API_TOKEN"),
+		GroupID:       vkGroupID,
+	}
+
+	config.S3 = S3Config{
+		Endpoint:  os.Getenv("S3_ENDPOINT"),
+		AccessKey: os.Getenv("S3_ACCESS_KEY"),
+		SecretKey: os.Getenv("S3_SECRET_KEY"),
+		Bucket:    os.Getenv("S3_BUCKET"),
+		UseSSL:    os.Getenv("S3_USE_SSL") == "true",
+	}
+
+	serviceName := os.Getenv("SERVICE_NAME")
+	if serviceName == "" {
+		serviceName = "АвтоМастер"
+	}
+	serviceCity := os.Getenv("SERVICE_CITY")
+	if serviceCity == "" {
+		serviceCity = "Ижевск"
+	}
+	config.Service = ServiceConfig{
+		Name:           serviceName,
+		City:           serviceCity,
+		PublicBaseURL:  strings.TrimRight(os.Getenv("PUBLIC_BASE_URL"), "/"),
+		DownloadSecret: os.Getenv("JWT_SECRET"),
 	}
 	return nil
 }

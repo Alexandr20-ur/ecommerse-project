@@ -10,6 +10,7 @@ const (
 	AppointmentStatusPending   = "pending"
 	AppointmentStatusConfirmed = "confirmed"
 	AppointmentStatusCanceled  = "canceled"
+	AppointmentStatusCompleted = "completed"
 
 	WorkTypeOil        = "oil"
 	WorkTypeInspection = "inspection"
@@ -77,6 +78,8 @@ func (v AdminBookingView) StatusLabel() string {
 		return "подтверждена"
 	case AppointmentStatusCanceled:
 		return "отменена"
+	case AppointmentStatusCompleted:
+		return "завершена"
 	default:
 		return v.Status
 	}

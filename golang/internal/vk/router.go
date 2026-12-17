@@ -19,4 +19,5 @@ func (m *Module) RegisterRoutes(router transport.Router) {
 func (m *Module) RegisterPublicRoutes(router transport.Router) {
 	router.HandleFunc("POST /vk/handle", m.handler.Handler)
 	router.HandleFunc("GET /vk/health", m.handler.Health)
+	router.HandleFunc("GET /vk/acts/pdf", m.handler.DownloadActPDF)
 }

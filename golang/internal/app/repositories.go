@@ -10,12 +10,13 @@ import (
 )
 
 type Repositories struct {
-	User           *auth.UserRepository
-	Product        *product.Repository
-	VkUser         *repositories.UserRepository
-	VkCar          *repositories.CarRepository
-	VkSlot         *repositories.SlotRepository
-	VkAppointment  *repositories.AppointmentRepository
+	User          *auth.UserRepository
+	Product       *product.Repository
+	VkUser        *repositories.UserRepository
+	VkCar         *repositories.CarRepository
+	VkSlot        *repositories.SlotRepository
+	VkAppointment *repositories.AppointmentRepository
+	VkAct         *repositories.ActRepository
 }
 
 func newRepositories(pool *pgxpool.Pool) *Repositories {
@@ -27,5 +28,6 @@ func newRepositories(pool *pgxpool.Pool) *Repositories {
 		VkCar:         repositories.NewCarRepository(base),
 		VkSlot:        repositories.NewSlotRepository(base),
 		VkAppointment: repositories.NewAppointmentRepository(base),
+		VkAct:         repositories.NewActRepository(base),
 	}
 }

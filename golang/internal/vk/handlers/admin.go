@@ -30,25 +30,39 @@ type AdminBookingsService interface {
 	CancelBooking(ctx context.Context, id uuid.UUID) (*domain.AdminBookingView, error)
 	FreeSlotsToday(ctx context.Context) ([]domain.Slot, error)
 	BuildAdminKeyboard() *dto.Keyboard
-	BuildBookingActionsKeyboard(appointmentID uuid.UUID) *dto.Keyboard
+	BuildBookingActionsKeyboard(appointmentID uuid.UUID, status string) *dto.Keyboard
 	BuildBookingsListKeyboard(bookings []domain.AdminBookingView) *dto.Keyboard
+	BuildActWorksKeyboard() *dto.Keyboard
+	BuildActPartsKeyboard() *dto.Keyboard
+	BuildActReceiptKeyboard() *dto.Keyboard
+}
+
+// URLDownloader — скачивание фото чека.
+type URLDownloader interface {
+	DownloadURL(ctx context.Context, fileURL string) ([]byte, error)
 }
 
 type AdminHandler struct {
 	logger       *log.Logger
 	userService  AdminUserService
 	adminService AdminBookingsService
+	actService   ActCompleter
+	downloader   URLDownloader
 }
 
 func NewAdminHandler(
 	logger *log.Logger,
 	userService AdminUserService,
 	adminService AdminBookingsService,
+	actService ActCompleter,
+	downloader URLDownloader,
 ) *AdminHandler {
 	return &AdminHandler{
 		logger:       logger,
 		userService:  userService,
 		adminService: adminService,
+		actService:   actService,
+		downloader:   downloader,
 	}
 }
 
@@ -107,7 +121,7 @@ func (h *AdminHandler) HandleOpenBooking(ctx context.Context, event *dto.Message
 	}
 
 	return h.userService.SendMessage(ctx, event.UserID, event.PeerID,
-		view.FormatCard(), h.adminService.BuildBookingActionsKeyboard(view.AppointmentID))
+		view.FormatCard(), h.adminService.BuildBookingActionsKeyboard(view.AppointmentID, view.Status))
 }
 
 // HandleConfirm — подтвердить запись.
@@ -115,6 +129,19 @@ func (h *AdminHandler) HandleConfirm(ctx context.Context, event *dto.MessageEven
 	id, err := parseAppointmentID(event.Payload.ID)
 	if err != nil {
 		return h.userService.SendMessage(ctx, event.UserID, event.PeerID, "Некорректная запись.", nil)
+	}
+
+	current, err := h.adminService.GetBooking(ctx, id)
+	if err != nil {
+		return fmt.Errorf("[HandleConfirm] get: %w", err)
+	}
+	if current == nil {
+		return h.userService.SendMessage(ctx, event.UserID, event.PeerID, "Запись не найдена.", nil)
+	}
+	if current.Status != domain.AppointmentStatusPending {
+		return h.userService.SendMessage(ctx, event.UserID, event.PeerID,
+			"Запись уже не ожидает подтверждения.\n\n"+current.FormatCard(),
+			h.adminService.BuildBookingActionsKeyboard(current.AppointmentID, current.Status))
 	}
 
 	view, err := h.adminService.ConfirmBooking(ctx, id)
@@ -129,7 +156,8 @@ func (h *AdminHandler) HandleConfirm(ctx context.Context, event *dto.MessageEven
 		"Ваша запись подтверждена: "+view.SlotDisplay, nil)
 
 	return h.userService.SendMessage(ctx, event.UserID, event.PeerID,
-		"Подтверждено.\n\n"+view.FormatCard(), h.adminService.BuildAdminKeyboard())
+		"Подтверждено.\n\n"+view.FormatCard(),
+		h.adminService.BuildBookingActionsKeyboard(view.AppointmentID, view.Status))
 }
 
 // HandleCancel — отменить запись.

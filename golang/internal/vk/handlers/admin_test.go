@@ -49,11 +49,48 @@ func (f *fakeAdminBookings) FreeSlotsToday(ctx context.Context) ([]domain.Slot, 
 func (f *fakeAdminBookings) BuildAdminKeyboard() *dto.Keyboard {
 	return &dto.Keyboard{Inline: true}
 }
-func (f *fakeAdminBookings) BuildBookingActionsKeyboard(appointmentID uuid.UUID) *dto.Keyboard {
+func (f *fakeAdminBookings) BuildBookingActionsKeyboard(appointmentID uuid.UUID, status string) *dto.Keyboard {
 	return &dto.Keyboard{Inline: true}
 }
 func (f *fakeAdminBookings) BuildBookingsListKeyboard(bookings []domain.AdminBookingView) *dto.Keyboard {
 	return &dto.Keyboard{Inline: true}
+}
+func (f *fakeAdminBookings) BuildActWorksKeyboard() *dto.Keyboard {
+	return &dto.Keyboard{Inline: true}
+}
+func (f *fakeAdminBookings) BuildActPartsKeyboard() *dto.Keyboard {
+	return &dto.Keyboard{Inline: true}
+}
+func (f *fakeAdminBookings) BuildActReceiptKeyboard() *dto.Keyboard {
+	return &dto.Keyboard{Inline: true}
+}
+
+type fakeActCompleter struct {
+	lastWorks []domain.DraftItem
+	act       *domain.Act
+	err       error
+}
+
+func (f *fakeActCompleter) CompleteAppointment(
+	ctx context.Context,
+	appointmentID uuid.UUID,
+	works, parts []domain.DraftItem,
+	receiptJPEG []byte,
+) (*domain.Act, error) {
+	f.lastWorks = works
+	if f.err != nil {
+		return nil, f.err
+	}
+	if f.act != nil {
+		return f.act, nil
+	}
+	return &domain.Act{ActNumber: "А-2026-1", TotalAmount: 100}, nil
+}
+
+type fakeDownloader struct{}
+
+func (f *fakeDownloader) DownloadURL(ctx context.Context, fileURL string) ([]byte, error) {
+	return []byte("jpeg"), nil
 }
 
 func testAdminLogger(t *testing.T) *log.Logger {
@@ -65,10 +102,15 @@ func testAdminLogger(t *testing.T) *log.Logger {
 	return logger
 }
 
+func newAdminHandlerForTest(t *testing.T, users *fakeUserService, admin *fakeAdminBookings) *AdminHandler {
+	t.Helper()
+	return NewAdminHandler(testAdminLogger(t), users, admin, &fakeActCompleter{}, &fakeDownloader{})
+}
+
 func TestAdminHandleBookingsToday_Empty(t *testing.T) {
 	users := &fakeUserService{user: &domain.User{VkID: 1, Role: domain.RoleAdmin}}
 	admin := &fakeAdminBookings{}
-	h := NewAdminHandler(testAdminLogger(t), users, admin)
+	h := newAdminHandlerForTest(t, users, admin)
 
 	err := h.HandleBookingsToday(context.Background(), &dto.MessageEventObject{UserID: 1, PeerID: 1})
 	if err != nil {
@@ -92,7 +134,7 @@ func TestAdminHandleOpenBooking(t *testing.T) {
 		WorkType:      domain.WorkTypeOil,
 		Status:        domain.AppointmentStatusPending,
 	}}
-	h := NewAdminHandler(testAdminLogger(t), users, admin)
+	h := newAdminHandlerForTest(t, users, admin)
 
 	err := h.HandleOpenBooking(context.Background(), &dto.MessageEventObject{
 		UserID: 1, PeerID: 1,
@@ -119,7 +161,7 @@ func TestAdminHandleMessage_SetsState(t *testing.T) {
 		ClientName:    "Клиент",
 		ClientVkID:    99,
 	}}
-	h := NewAdminHandler(testAdminLogger(t), users, admin)
+	h := newAdminHandlerForTest(t, users, admin)
 
 	err := h.HandleMessage(context.Background(), &dto.MessageEventObject{
 		UserID: 10, PeerID: 10,

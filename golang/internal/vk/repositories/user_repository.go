@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -86,6 +87,15 @@ func (r *UserRepository) FindByVkID(ctx context.Context, q database.Querier, id 
 		return nil, fmt.Errorf("[FindByVkID] user not found for vk_id: %w", err)
 	}
 
+	return u, nil
+}
+
+// FindByID получение пользователя по внутреннему UUID.
+func (r *UserRepository) FindByID(ctx context.Context, q database.Querier, id uuid.UUID) (*domain.User, error) {
+	u, err := r.findOne(ctx, q, "id", id)
+	if err != nil {
+		return nil, fmt.Errorf("[FindByID] user not found: %w", err)
+	}
 	return u, nil
 }
 
