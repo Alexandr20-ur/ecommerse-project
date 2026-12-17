@@ -2,9 +2,19 @@ package domain
 
 import (
 	"ecommerce/internal/vk/enums"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
+)
+
+const (
+	RoleClient = "client"
+	RoleAdmin  = "admin"
+
+	TempBookingSlotID    = "booking_slot_id"
+	TempAdminMessageVkID = "admin_message_vk_id"
 )
 
 type TempData map[string]string
@@ -36,4 +46,18 @@ type User struct {
 	TempData  TempData    `json:"temp_data"`
 	CreatedAt time.Time   `json:"created_at"`
 	UpdatedAt time.Time   `json:"updated_at"`
+}
+
+// IsAdmin — доступ к админ-меню бота.
+func (u *User) IsAdmin() bool {
+	return u != nil && u.Role == RoleAdmin
+}
+
+// DisplayName — имя для карточек админа.
+func (u *User) DisplayName() string {
+	name := strings.TrimSpace(u.FirstName + " " + u.LastName)
+	if name == "" {
+		return fmt.Sprintf("VK %d", u.VkID)
+	}
+	return name
 }

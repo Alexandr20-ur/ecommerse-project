@@ -3,6 +3,7 @@ package dto
 import (
 	"ecommerce/internal/vk/enums"
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -33,5 +34,22 @@ func TestEventData_SnackbarJSON(t *testing.T) {
 	want := `{"type":"show_snackbar","text":"Готово"}`
 	if got != want {
 		t.Fatalf("json = %s, want %s", got, want)
+	}
+}
+
+func TestSendMessageEventAnswer_EncodeIncludesAPIVersion(t *testing.T) {
+	event := SendMessageEventAnswer{
+		EventID: "e4d556d732ed",
+		UserID:  76318180,
+		PeerID:  76318180,
+		V:       "5.199",
+	}
+
+	got := event.Encode()
+	if !strings.Contains(got, "v=5.199") {
+		t.Fatalf("Encode missing api version: %s", got)
+	}
+	if !strings.Contains(got, "event_id=e4d556d732ed") {
+		t.Fatalf("Encode missing event_id: %s", got)
 	}
 }

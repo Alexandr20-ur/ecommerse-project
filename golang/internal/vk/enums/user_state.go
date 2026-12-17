@@ -20,6 +20,8 @@ const (
 	EditMileage State = "edit_mileage"
 
 	BookingSelectSlot State = "booking_select_slot" // Ждём ввод даты записи (ДД.ММ.ГГГГ)
+	BookingWorkText   State = "booking_work_text"   // Ждём текст желаемых работ
+	AdminMessageUser  State = "admin_message_user"  // Админ пишет клиенту
 )
 
 func (s State) String() string {

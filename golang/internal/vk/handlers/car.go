@@ -66,14 +66,8 @@ func (h *CarHandler) HandleRegister(ctx context.Context, event *dto.MessageEvent
 	return nil
 }
 
-// Обработчик главной
-func (h *CarHandler) handleIdle(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
-	h.logger.Info("handleIdle: not implemented yet")
-	return nil
-}
-
-// Регистрация(рег.номер)
-func (h *CarHandler) handleRegPlate(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
+// HandleRegPlate — шаг регистрации: госномер.
+func (h *CarHandler) HandleRegPlate(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
 	plate := validation.NormalizePlate(msg.Text)
 
 	if !validation.IsValidPlate(plate) {
@@ -98,8 +92,8 @@ func (h *CarHandler) handleRegPlate(ctx context.Context, msg *dto.MessageDetails
 		"Отлично. Теперь введите марку авто:", nil)
 }
 
-// Регистрация(Марка авто)
-func (h *CarHandler) handleRegBrand(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
+// HandleRegBrand — шаг регистрации: марка.
+func (h *CarHandler) HandleRegBrand(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
 	brand := msg.Text
 
 	// Обновляем дату
@@ -117,8 +111,8 @@ func (h *CarHandler) handleRegBrand(ctx context.Context, msg *dto.MessageDetails
 		"Отлично. Теперь введите модель авто:", nil)
 }
 
-// Регистрация(Модель авто)
-func (h *CarHandler) handleRegModel(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
+// HandleRegModel — шаг регистрации: модель.
+func (h *CarHandler) HandleRegModel(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
 	model := msg.Text
 
 	// Обновляем дату
@@ -136,8 +130,8 @@ func (h *CarHandler) handleRegModel(ctx context.Context, msg *dto.MessageDetails
 		"Отлично. Теперь введите год авто:", nil)
 }
 
-// Регистрация(Год выпуска авто)
-func (h *CarHandler) handleRegYear(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
+// HandleRegYear — шаг регистрации: год.
+func (h *CarHandler) HandleRegYear(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
 	year := msg.Text
 
 	// Обновляем дату
@@ -155,8 +149,8 @@ func (h *CarHandler) handleRegYear(ctx context.Context, msg *dto.MessageDetails,
 		"Отлично. Теперь введите ваш пробег:", nil)
 }
 
-// Регистрация(Пробег авто)
-func (h *CarHandler) handleRegMileage(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
+// HandleRegMileage — шаг регистрации: пробег + preview.
+func (h *CarHandler) HandleRegMileage(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
 	mileageStr := msg.Text
 
 	// Обновляем дату
@@ -213,30 +207,35 @@ func (h *CarHandler) handleRegMileage(ctx context.Context, msg *dto.MessageDetai
 	)
 }
 
-// ---------- Edit ----------
+// ---------- Edit (stubs) ----------
 
-func (h *CarHandler) handleEditPlate(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
-	h.logger.Info("handleEditPlate: not implemented yet")
+// HandleEditPlate — шаг редактирования госномера (заглушка).
+func (h *CarHandler) HandleEditPlate(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
+	h.logger.Info("HandleEditPlate: not implemented yet")
 	return nil
 }
 
-func (h *CarHandler) handleEditBrand(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
-	h.logger.Info("handleEditBrand: not implemented yet")
+// HandleEditBrand — шаг редактирования марки (заглушка).
+func (h *CarHandler) HandleEditBrand(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
+	h.logger.Info("HandleEditBrand: not implemented yet")
 	return nil
 }
 
-func (h *CarHandler) handleEditModel(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
-	h.logger.Info("handleEditModel: not implemented yet")
+// HandleEditModel — шаг редактирования модели (заглушка).
+func (h *CarHandler) HandleEditModel(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
+	h.logger.Info("HandleEditModel: not implemented yet")
 	return nil
 }
 
-func (h *CarHandler) handleEditYear(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
-	h.logger.Info("handleEditYear: not implemented yet")
+// HandleEditYear — шаг редактирования года (заглушка).
+func (h *CarHandler) HandleEditYear(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
+	h.logger.Info("HandleEditYear: not implemented yet")
 	return nil
 }
 
-func (h *CarHandler) handleEditMileage(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
-	h.logger.Info("handleEditMileage: not implemented yet")
+// HandleEditMileage — шаг редактирования пробега (заглушка).
+func (h *CarHandler) HandleEditMileage(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
+	h.logger.Info("HandleEditMileage: not implemented yet")
 	return nil
 }
 

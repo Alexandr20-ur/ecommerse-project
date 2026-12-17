@@ -125,8 +125,28 @@ func FilterUpcomingSlots(slots []domain.Slot, now time.Time) []domain.Slot {
 	return filtered
 }
 
-// BookSlot бронирует окно за пользователем и его авто.
-func (s *BookingService) BookSlot(ctx context.Context, vkUserID int, slotID uuid.UUID) (*domain.Slot, error) {
+// EnsureSlotFree проверяет, что окно свободно (до выбора работ).
+func (s *BookingService) EnsureSlotFree(ctx context.Context, slotID uuid.UUID) (*domain.Slot, error) {
+	slot, err := s.slotRepository.FindByID(ctx, s.slotRepository.Pool(), slotID)
+	if err != nil {
+		return nil, fmt.Errorf("[EnsureSlotFree]: %w", err)
+	}
+	if slot == nil {
+		return nil, fmt.Errorf("slot not found")
+	}
+	if slot.Status != domain.SlotStatusFree {
+		return nil, fmt.Errorf("slot unavailable")
+	}
+	return slot, nil
+}
+
+// BookSlot бронирует окно за пользователем с выбранными работами.
+func (s *BookingService) BookSlot(
+	ctx context.Context,
+	vkUserID int,
+	slotID uuid.UUID,
+	workType, workRequest string,
+) (*domain.Slot, error) {
 	user, err := s.userRepository.FindByVkID(ctx, s.userRepository.Pool(), vkUserID)
 	if err != nil {
 		return nil, fmt.Errorf("[BookSlot] find user: %w", err)
@@ -141,6 +161,7 @@ func (s *BookingService) BookSlot(ctx context.Context, vkUserID int, slotID uuid
 	}
 
 	var bookedSlot *domain.Slot
+	var appointmentID uuid.UUID
 	err = s.userRepository.WithTx(ctx, func(q database.Querier) error {
 		slot, err := s.slotRepository.FindByID(ctx, q, slotID)
 		if err != nil {
@@ -162,10 +183,12 @@ func (s *BookingService) BookSlot(ctx context.Context, vkUserID int, slotID uuid
 		}
 
 		appointment := &domain.Appointment{
-			SlotID: slotID,
-			CarID:  car.ID,
-			UserID: user.ID,
-			Status: domain.AppointmentStatusPending,
+			SlotID:      slotID,
+			CarID:       car.ID,
+			UserID:      user.ID,
+			Status:      domain.AppointmentStatusPending,
+			WorkType:    workType,
+			WorkRequest: workRequest,
 		}
 		if err := s.appointmentRepository.Create(ctx, q, appointment); err != nil {
 			return err
@@ -174,15 +197,111 @@ func (s *BookingService) BookSlot(ctx context.Context, vkUserID int, slotID uuid
 		if err := s.userRepository.UpdateUserState(ctx, q, vkUserID, enums.Idle); err != nil {
 			return err
 		}
+		if err := s.userRepository.UpdateUserTempData(ctx, q, vkUserID, domain.TempData{}); err != nil {
+			return err
+		}
 
 		bookedSlot = slot
+		appointmentID = appointment.ID
 		return nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("[BookSlot]: %w", err)
 	}
 
+	_ = s.NotifyAdminsAboutBooking(ctx, user, car, bookedSlot, workType, workRequest, appointmentID)
+
 	return bookedSlot, nil
+}
+
+// NotifyAdminsAboutBooking шлёт админам карточку новой записи.
+func (s *BookingService) NotifyAdminsAboutBooking(
+	ctx context.Context,
+	client *domain.User,
+	car *domain.Car,
+	slot *domain.Slot,
+	workType, workRequest string,
+	appointmentID uuid.UUID,
+) error {
+	admins, err := s.userRepository.FindAdmins(ctx, s.userRepository.Pool())
+	if err != nil {
+		return fmt.Errorf("[NotifyAdminsAboutBooking]: %w", err)
+	}
+
+	view := domain.AdminBookingView{
+		AppointmentID: appointmentID,
+		Status:        domain.AppointmentStatusPending,
+		WorkType:      workType,
+		WorkRequest:   workRequest,
+		SlotDisplay:   slot.DisplayString(),
+		ClientName:    client.DisplayName(),
+		ClientVkID:    client.VkID,
+		CarBrand:      car.Brand,
+		CarModel:      car.Model,
+		LicensePlate:  car.LicensePlate,
+	}
+
+	text := "🔔 Новая запись на ТО\n\n" + view.FormatCard()
+	keyboard := &dto.Keyboard{
+		Inline: true,
+		Buttons: [][]dto.Button{
+			{
+				{
+					Action: dto.Action{
+						Type:  "callback",
+						Label: "Открыть",
+						Payload: helpers.MakePayload(map[string]string{
+							"action": enums.AdminOpenBooking.String(),
+							"id":     appointmentID.String(),
+						}),
+					},
+				},
+			},
+		},
+	}
+
+	for _, admin := range admins {
+		if err := s.SendMessage(ctx, admin.VkID, admin.VkID, text, keyboard); err != nil {
+			s.logger.Error(fmt.Sprintf("[NotifyAdminsAboutBooking] admin %d: %v", admin.VkID, err))
+		}
+	}
+	return nil
+}
+
+// BuildWorksKeyboard — выбор типа работ после окна.
+func (s *BookingService) BuildWorksKeyboard() *dto.Keyboard {
+	return &dto.Keyboard{
+		Inline: true,
+		Buttons: [][]dto.Button{
+			{
+				{
+					Action: dto.Action{
+						Type:    "callback",
+						Label:   "🛢 Замена масла",
+						Payload: helpers.MakePayload(map[string]string{"action": enums.SelectWorkOil.String()}),
+					},
+				},
+			},
+			{
+				{
+					Action: dto.Action{
+						Type:    "callback",
+						Label:   "🔍 Первичный осмотр",
+						Payload: helpers.MakePayload(map[string]string{"action": enums.SelectWorkInspection.String()}),
+					},
+				},
+			},
+			{
+				{
+					Action: dto.Action{
+						Type:    "callback",
+						Label:   "✏️ Свой текст",
+						Payload: helpers.MakePayload(map[string]string{"action": enums.SelectWorkCustom.String()}),
+					},
+				},
+			},
+		},
+	}
 }
 
 // BuildSlotsKeyboard собирает inline-клавиатуру: до 6 окон + «Другая дата».

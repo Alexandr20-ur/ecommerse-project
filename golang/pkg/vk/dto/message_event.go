@@ -26,6 +26,7 @@ type SendMessageEventAnswer struct {
 	EventID   string     `json:"event_id"`
 	UserID    int        `json:"user_id"`
 	PeerID    int        `json:"peer_id"`
+	V         string     `json:"v"`
 	EventData *EventData `json:"event_data"`
 }
 
@@ -40,6 +41,7 @@ func (event *SendMessageEventAnswer) Encode() string {
 	v.Set("user_id", strconv.Itoa(event.UserID))
 	v.Set("peer_id", strconv.Itoa(event.PeerID))
 	v.Set("event_id", event.EventID)
+	v.Set("v", event.V)
 
 	if event.EventData != nil {
 		jsonKb, err := json.Marshal(event.EventData)

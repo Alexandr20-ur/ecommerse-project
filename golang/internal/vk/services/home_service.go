@@ -19,6 +19,7 @@ type HomeService struct {
 	userRepository        *repositories.UserRepository
 	carRepository         *repositories.CarRepository
 	appointmentRepository *repositories.AppointmentRepository
+	adminService          *AdminService
 }
 
 func NewHomeService(
@@ -26,12 +27,14 @@ func NewHomeService(
 	userRepository *repositories.UserRepository,
 	carRepository *repositories.CarRepository,
 	appointmentRepository *repositories.AppointmentRepository,
+	adminService *AdminService,
 ) *HomeService {
 	return &HomeService{
 		BaseService:           baseService,
 		userRepository:        userRepository,
 		carRepository:         carRepository,
 		appointmentRepository: appointmentRepository,
+		adminService:          adminService,
 	}
 }
 
@@ -69,8 +72,19 @@ func (s *HomeService) BuildHomeView(ctx context.Context, vkUserID int) (*domain.
 	return view, nil
 }
 
-// SendHome отправляет экран «Главная».
+// SendHome отправляет экран «Главная» (клиент) или панель админа.
 func (s *HomeService) SendHome(ctx context.Context, vkUserID, peerID int) error {
+	user, err := s.userRepository.FindByVkID(ctx, s.userRepository.Pool(), vkUserID)
+	if err != nil {
+		return fmt.Errorf("[SendHome] find user: %w", err)
+	}
+
+	if user.IsAdmin() {
+		return s.SendMessage(ctx, vkUserID, peerID,
+			"Панель администратора АвтоМастер.\nВыберите раздел:",
+			s.adminService.BuildAdminKeyboard())
+	}
+
 	view, err := s.BuildHomeView(ctx, vkUserID)
 	if err != nil {
 		return err

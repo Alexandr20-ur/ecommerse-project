@@ -18,6 +18,7 @@ type fakeUserService struct {
 	user         *domain.User
 	findErr      error
 	updateStates []enums.State
+	tmpUpdates   []domain.TempData
 	messages     []sentMessage
 }
 
@@ -31,11 +32,22 @@ func (f *fakeUserService) FindUser(ctx context.Context, userID int) (*domain.Use
 	if f.findErr != nil {
 		return nil, f.findErr
 	}
+	if f.user == nil {
+		return &domain.User{VkID: userID, TempData: domain.TempData{}}, nil
+	}
 	return f.user, nil
 }
 
 func (f *fakeUserService) UpdateState(ctx context.Context, vkUserID int, state enums.State) error {
 	f.updateStates = append(f.updateStates, state)
+	return nil
+}
+
+func (f *fakeUserService) UpdateTmpData(ctx context.Context, vkUserID int, data domain.TempData) error {
+	f.tmpUpdates = append(f.tmpUpdates, data)
+	if f.user != nil {
+		f.user.TempData = data
+	}
 	return nil
 }
 
@@ -62,13 +74,18 @@ func (f *fakeCarService) FindCar(ctx context.Context, userID uuid.UUID) (*domain
 }
 
 type fakeBookingService struct {
-	nearest        []domain.Slot
-	nearestErr     error
-	byDate         []domain.Slot
-	byDateErr      error
-	booked         *domain.Slot
-	bookErr        error
-	lastWithCustom bool
+	nearest         []domain.Slot
+	nearestErr      error
+	byDate          []domain.Slot
+	byDateErr       error
+	ensureSlot      *domain.Slot
+	ensureErr       error
+	booked          *domain.Slot
+	bookErr         error
+	lastWorkType    string
+	lastWorkRequest string
+	lastWithCustom  bool
+	worksKBCalls    int
 }
 
 type fakeHomeService struct {
@@ -88,12 +105,34 @@ func (f *fakeBookingService) GetFreeSlotsByDate(ctx context.Context, date time.T
 	return f.byDate, f.byDateErr
 }
 
-func (f *fakeBookingService) BookSlot(ctx context.Context, vkUserID int, slotID uuid.UUID) (*domain.Slot, error) {
+func (f *fakeBookingService) EnsureSlotFree(ctx context.Context, slotID uuid.UUID) (*domain.Slot, error) {
+	if f.ensureErr != nil {
+		return nil, f.ensureErr
+	}
+	if f.ensureSlot != nil {
+		return f.ensureSlot, nil
+	}
+	return &domain.Slot{ID: slotID, SlotDate: time.Now(), StartTime: time.Now()}, nil
+}
+
+func (f *fakeBookingService) BookSlot(
+	ctx context.Context,
+	vkUserID int,
+	slotID uuid.UUID,
+	workType, workRequest string,
+) (*domain.Slot, error) {
+	f.lastWorkType = workType
+	f.lastWorkRequest = workRequest
 	return f.booked, f.bookErr
 }
 
 func (f *fakeBookingService) BuildSlotsKeyboard(slots []domain.Slot, withCustom bool) *dto.Keyboard {
 	f.lastWithCustom = withCustom
+	return &dto.Keyboard{Inline: true}
+}
+
+func (f *fakeBookingService) BuildWorksKeyboard() *dto.Keyboard {
+	f.worksKBCalls++
 	return &dto.Keyboard{Inline: true}
 }
 
@@ -204,10 +243,10 @@ func TestHandleBookSlot_EmptyID(t *testing.T) {
 }
 
 func TestHandleBookSlot_Unavailable(t *testing.T) {
-	users := &fakeUserService{}
+	users := &fakeUserService{user: &domain.User{VkID: 1, TempData: domain.TempData{}}}
 	booking := &fakeBookingService{
-		bookErr: errors.New("slot unavailable"),
-		nearest: []domain.Slot{{ID: uuid.New()}},
+		ensureErr: errors.New("slot unavailable"),
+		nearest:   []domain.Slot{{ID: uuid.New()}},
 	}
 	h := newBookingHandlerForTest(t, users, &fakeCarService{}, booking, nil)
 	slotID := uuid.New()
@@ -224,26 +263,98 @@ func TestHandleBookSlot_Unavailable(t *testing.T) {
 	}
 }
 
-func TestHandleBookSlot_Success(t *testing.T) {
-	users := &fakeUserService{}
+func TestHandleBookSlot_AsksForWorks(t *testing.T) {
+	slotID := uuid.New()
+	users := &fakeUserService{user: &domain.User{VkID: 1, TempData: domain.TempData{}}}
 	home := &fakeHomeService{}
 	slot := &domain.Slot{
-		ID:        uuid.New(),
+		ID:        slotID,
 		SlotDate:  time.Date(2026, 12, 20, 0, 0, 0, 0, time.Local),
 		StartTime: time.Date(2026, 12, 20, 10, 0, 0, 0, time.Local),
 	}
-	booking := &fakeBookingService{booked: slot}
+	booking := &fakeBookingService{ensureSlot: slot}
 	h := newBookingHandlerForTest(t, users, &fakeCarService{}, booking, home)
 
 	err := h.HandleBookSlot(context.Background(), &dto.MessageEventObject{
 		UserID: 1, PeerID: 1,
-		Payload: dto.Payload{Action: enums.BookSlot, ID: slot.ID.String()},
+		Payload: dto.Payload{Action: enums.BookSlot, ID: slotID.String()},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	if home.homeCalls != 0 {
+		t.Fatalf("SendHome calls = %d, want 0 before works", home.homeCalls)
+	}
+	if booking.worksKBCalls != 1 {
+		t.Fatalf("works keyboard calls = %d", booking.worksKBCalls)
+	}
+	if len(users.tmpUpdates) != 1 || users.tmpUpdates[0].Get(domain.TempBookingSlotID) != slotID.String() {
+		t.Fatalf("temp = %+v", users.tmpUpdates)
+	}
+	if !strings.Contains(users.messages[0].text, "Какие работы нужны") {
+		t.Fatalf("text = %q", users.messages[0].text)
+	}
+}
+
+func TestHandleSelectWorkOil_BooksWithWork(t *testing.T) {
+	slotID := uuid.New()
+	users := &fakeUserService{user: &domain.User{
+		VkID:     1,
+		TempData: domain.TempData{domain.TempBookingSlotID: slotID.String()},
+	}}
+	home := &fakeHomeService{}
+	booking := &fakeBookingService{booked: &domain.Slot{ID: slotID}}
+	h := newBookingHandlerForTest(t, users, &fakeCarService{}, booking, home)
+
+	err := h.HandleSelectWorkOil(context.Background(), &dto.MessageEventObject{UserID: 1, PeerID: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if booking.lastWorkType != domain.WorkTypeOil {
+		t.Fatalf("workType = %q", booking.lastWorkType)
+	}
 	if home.homeCalls != 1 {
-		t.Fatalf("SendHome calls = %d, want 1", home.homeCalls)
+		t.Fatalf("SendHome = %d", home.homeCalls)
+	}
+}
+
+func TestHandleSelectWorkCustom_SetsState(t *testing.T) {
+	users := &fakeUserService{user: &domain.User{
+		VkID:     7,
+		TempData: domain.TempData{domain.TempBookingSlotID: uuid.New().String()},
+	}}
+	h := newBookingHandlerForTest(t, users, &fakeCarService{}, &fakeBookingService{}, nil)
+
+	err := h.HandleSelectWorkCustom(context.Background(), &dto.MessageEventObject{UserID: 7, PeerID: 7})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(users.updateStates) != 1 || users.updateStates[0] != enums.BookingWorkText {
+		t.Fatalf("states = %+v", users.updateStates)
+	}
+}
+
+func TestHandleBookingWorkText_Completes(t *testing.T) {
+	slotID := uuid.New()
+	users := &fakeUserService{user: &domain.User{
+		VkID:     3,
+		TempData: domain.TempData{domain.TempBookingSlotID: slotID.String()},
+	}}
+	home := &fakeHomeService{}
+	booking := &fakeBookingService{booked: &domain.Slot{ID: slotID}}
+	h := newBookingHandlerForTest(t, users, &fakeCarService{}, booking, home)
+
+	err := h.HandleBookingWorkText(context.Background(), &dto.MessageDetails{
+		FromID: 3, PeerID: 3, Text: "Замена колодок",
+	}, users.user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if booking.lastWorkType != domain.WorkTypeCustom || booking.lastWorkRequest != "Замена колодок" {
+		t.Fatalf("work = %q %q", booking.lastWorkType, booking.lastWorkRequest)
+	}
+	if home.homeCalls != 1 {
+		t.Fatalf("SendHome = %d", home.homeCalls)
 	}
 }
 

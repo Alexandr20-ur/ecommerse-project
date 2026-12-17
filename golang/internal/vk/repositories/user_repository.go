@@ -21,7 +21,13 @@ func NewUserRepository(base *database.BaseRepository) *UserRepository {
 
 // Create Создаем пользователя в системе.
 func (r *UserRepository) Create(ctx context.Context, q database.Querier, user *domain.User) error {
-	query := `INSERT INTO vk.users(id, vk_id, first_name, last_name, phone, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7)`
+	role := user.Role
+	if role == "" {
+		role = domain.RoleClient
+	}
+
+	query := `INSERT INTO vk.users(id, vk_id, first_name, last_name, phone, role, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`
 
 	_, err := q.Exec(
 		ctx,
@@ -31,6 +37,7 @@ func (r *UserRepository) Create(ctx context.Context, q database.Querier, user *d
 		user.FirstName,
 		user.LastName,
 		user.Phone,
+		role,
 		user.CreatedAt,
 		user.UpdatedAt,
 	)
@@ -40,6 +47,36 @@ func (r *UserRepository) Create(ctx context.Context, q database.Querier, user *d
 	}
 
 	return nil
+}
+
+// FindAdmins возвращает пользователей с role=admin.
+func (r *UserRepository) FindAdmins(ctx context.Context, q database.Querier) ([]domain.User, error) {
+	rows, err := q.Query(ctx, `
+		SELECT id, vk_id, first_name, last_name, phone, role, state, temp_data, created_at, updated_at
+		FROM vk.users
+		WHERE role = $1
+		ORDER BY created_at
+	`, domain.RoleAdmin)
+	if err != nil {
+		return nil, fmt.Errorf("UserRepository.FindAdmins: %w", err)
+	}
+	defer rows.Close()
+
+	var users []domain.User
+	for rows.Next() {
+		var u domain.User
+		if err := rows.Scan(
+			&u.ID, &u.VkID, &u.FirstName, &u.LastName, &u.Phone,
+			&u.Role, &u.State, &u.TempData, &u.CreatedAt, &u.UpdatedAt,
+		); err != nil {
+			return nil, fmt.Errorf("UserRepository.FindAdmins scan: %w", err)
+		}
+		users = append(users, u)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("UserRepository.FindAdmins rows: %w", err)
+	}
+	return users, nil
 }
 
 // FindByVkID получение пользователя по ид в вк

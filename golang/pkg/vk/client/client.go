@@ -4,14 +4,14 @@ import (
 	"context"
 	"ecommerce/internal/config"
 	"ecommerce/pkg/log"
+	"ecommerce/pkg/vk/dto"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
-
-	"ecommerce/pkg/vk/dto"
-	"encoding/json"
-	"io"
-	"net/http"
 	"time"
 )
 
@@ -80,21 +80,30 @@ func (c *Client) Call(ctx context.Context, method string, params dto.MessagePara
 	return nil
 }
 
-// CallEvent - отправка сообщений при эвенте
+// CallEvent - отправка ответа на callback-событие (messages.sendMessageEventAnswer).
 func (c *Client) CallEvent(ctx context.Context, method string, params dto.SendMessageEventAnswer) error {
 	encoded := params.Encode()
-	body, err := c.do(ctx, method, encoded)
+	c.logger.Info("CallEvent params: " + encoded)
 
+	body, err := c.do(ctx, method, encoded)
 	if err != nil {
 		return err
 	}
 
 	c.logger.Info(string(body))
 
-	var message dto.SendMessageResponse
-	err = json.Unmarshal(body, &message)
-	if err != nil {
+	var apiResp struct {
+		Response json.RawMessage `json:"response"`
+		Error    *struct {
+			Code int    `json:"error_code"`
+			Msg  string `json:"error_msg"`
+		} `json:"error"`
+	}
+	if err = json.Unmarshal(body, &apiResp); err != nil {
 		return err
+	}
+	if apiResp.Error != nil {
+		return fmt.Errorf("vk api error %d: %s", apiResp.Error.Code, apiResp.Error.Msg)
 	}
 
 	return nil

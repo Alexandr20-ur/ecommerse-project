@@ -13,10 +13,33 @@ const (
 	BookSlot   Action = "BookSlot"   // Выбрать конкретное окно
 	BookCustom Action = "BookCustom" // Ввести свою дату
 
+	SelectWorkOil        Action = "SelectWorkOil"
+	SelectWorkInspection Action = "SelectWorkInspection"
+	SelectWorkCustom     Action = "SelectWorkCustom"
+
 	ShowHome Action = "ShowHome" // Экран «Главная»
 	ShowCar  Action = "ShowCar"  // Карточка авто
+
+	AdminBookingsToday    Action = "AdminBookingsToday"
+	AdminBookingsUpcoming Action = "AdminBookingsUpcoming"
+	AdminFreeSlots        Action = "AdminFreeSlots"
+	AdminOpenBooking      Action = "AdminOpenBooking"
+	AdminConfirm          Action = "AdminConfirm"
+	AdminCancel           Action = "AdminCancel"
+	AdminMessage          Action = "AdminMessage"
 )
 
 func (a Action) String() string {
 	return string(a)
+}
+
+// IsAdminAction — действия только для role=admin.
+func (a Action) IsAdminAction() bool {
+	switch a {
+	case AdminBookingsToday, AdminBookingsUpcoming, AdminFreeSlots,
+		AdminOpenBooking, AdminConfirm, AdminCancel, AdminMessage:
+		return true
+	default:
+		return false
+	}
 }

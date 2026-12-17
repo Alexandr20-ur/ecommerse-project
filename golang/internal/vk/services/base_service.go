@@ -58,7 +58,7 @@ func (s *BaseService) SendMessage(
 	return nil
 }
 
-// SendMessageEventAnswer Выполняем отправку сообщений на события
+// SendMessageEventAnswer снимает спиннер на callback-кнопке (и опционально шлёт snackbar/link).
 func (s *BaseService) SendMessageEventAnswer(
 	ctx context.Context,
 	eventID string,
@@ -70,13 +70,17 @@ func (s *BaseService) SendMessageEventAnswer(
 		UserID:  userID,
 		PeerID:  peerID,
 		EventID: eventID,
+		V:       s.config.VKApiVersion,
 	}
 
 	if data != nil {
 		messageParams.EventData = data
 	}
 
-	_ = s.client.CallEvent(ctx, "messages.sendMessageEventAnswer", messageParams)
+	if err := s.client.CallEvent(ctx, "messages.sendMessageEventAnswer", messageParams); err != nil {
+		s.logger.Error("SendMessageEventAnswer: " + err.Error())
+		return err
+	}
 	return nil
 }
 

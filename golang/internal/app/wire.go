@@ -32,6 +32,7 @@ func initApp(
 		handlers.NewCarHandler,
 		handlers.NewUserHandler,
 		handlers.NewBookingHandler,
+		handlers.NewAdminHandler,
 
 		// 2. Провайдеры для сервисов
 		auth.NewAuthService,
@@ -40,6 +41,7 @@ func initApp(
 		services.NewUserService,
 		services.NewCarService,
 		services.NewBookingService,
+		services.NewAdminService,
 		services.NewHomeService,
 		NewServices,
 
@@ -68,6 +70,8 @@ func initApp(
 		wire.Bind(new(handlers.BookingUserService), new(*services.UserService)),
 		wire.Bind(new(handlers.BookingCarService), new(*services.CarService)),
 		wire.Bind(new(handlers.BookingSlotsService), new(*services.BookingService)),
+		wire.Bind(new(handlers.AdminUserService), new(*services.UserService)),
+		wire.Bind(new(handlers.AdminBookingsService), new(*services.AdminService)),
 		wire.Struct(new(AppContainer), "*"),
 	)
 

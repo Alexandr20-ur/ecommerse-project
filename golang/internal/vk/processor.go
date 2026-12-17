@@ -8,71 +8,87 @@ import (
 	"ecommerce/internal/vk/services"
 	"ecommerce/pkg/log"
 	"ecommerce/pkg/vk/dto"
-	"ecommerce/pkg/vk/templates"
 	"fmt"
 )
 
+// processorUserService — пользовательские операции процессора (поиск, стейт, сообщения, event answer).
+type processorUserService interface {
+	FindUser(ctx context.Context, userID int) (*domain.User, error)
+	UpdateState(ctx context.Context, vkUserID int, state enums.State) error
+	SendMessage(ctx context.Context, userID, peerID int, text string, keyboard *dto.Keyboard) error
+	SendMessageEventAnswer(ctx context.Context, eventID string, userID, peerID int, data *dto.EventData) error
+}
+
 type Processor struct {
 	logger         *log.Logger
-	userService    *services.UserService
-	carService     *services.CarService
-	tmpl           *templates.Renderer
+	userService    processorUserService
 	carHandler     *handlers.CarHandler
 	userHandler    *handlers.UserHandler
 	bookingHandler *handlers.BookingHandler
+	adminHandler   *handlers.AdminHandler
 }
 
 type stateHandler func(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error
-
-func (p *Processor) stateHandlers() map[enums.State]stateHandler {
-	return map[enums.State]stateHandler{
-		enums.Idle:              p.handleIdle,
-		enums.RegPlate:          p.handleRegPlate,
-		enums.RegBrand:          p.handleRegBrand,
-		enums.RegModel:          p.handleRegModel,
-		enums.RegYear:           p.handleRegYear,
-		enums.RegMileage:        p.handleRegMileage,
-		enums.EditPlate:         p.handleEditPlate,
-		enums.EditBrand:         p.handleEditBrand,
-		enums.EditModel:         p.handleEditModel,
-		enums.EditYear:          p.handleEditYear,
-		enums.EditMileage:       p.handleEditMileage,
-		enums.BookingSelectSlot: p.bookingHandler.HandleBookingSelectSlot,
-	}
-}
-
 type actionHandler func(ctx context.Context, event *dto.MessageEventObject) error
-
-func (p *Processor) actionHandlers() map[enums.Action]actionHandler {
-	return map[enums.Action]actionHandler{
-		enums.Register:   p.carHandler.HandleRegister,
-		enums.SaveCar:    p.carHandler.HandleSaveCar,
-		enums.ShowCar:    p.carHandler.HandleShowCar,
-		enums.SignUp:     p.bookingHandler.HandleSignUp,
-		enums.BookSlot:   p.bookingHandler.HandleBookSlot,
-		enums.BookCustom: p.bookingHandler.HandleBookCustom,
-		enums.ShowHome:   p.userHandler.HandleShowHome,
-		enums.ShowActs:   p.userHandler.HandleShowActs,
-	}
-}
 
 func NewProcessor(
 	logger *log.Logger,
 	userService *services.UserService,
-	carService *services.CarService,
-	tmpl *templates.Renderer,
 	carHandler *handlers.CarHandler,
 	userHandler *handlers.UserHandler,
 	bookingHandler *handlers.BookingHandler,
+	adminHandler *handlers.AdminHandler,
 ) *Processor {
 	return &Processor{
 		logger:         logger,
 		userService:    userService,
-		carService:     carService,
-		tmpl:           tmpl,
 		carHandler:     carHandler,
 		userHandler:    userHandler,
 		bookingHandler: bookingHandler,
+		adminHandler:   adminHandler,
+	}
+}
+
+func (p *Processor) stateHandlers() map[enums.State]stateHandler {
+	return map[enums.State]stateHandler{
+		enums.Idle:              p.userHandler.HandleIdle,
+		enums.RegPlate:          p.carHandler.HandleRegPlate,
+		enums.RegBrand:          p.carHandler.HandleRegBrand,
+		enums.RegModel:          p.carHandler.HandleRegModel,
+		enums.RegYear:           p.carHandler.HandleRegYear,
+		enums.RegMileage:        p.carHandler.HandleRegMileage,
+		enums.EditPlate:         p.carHandler.HandleEditPlate,
+		enums.EditBrand:         p.carHandler.HandleEditBrand,
+		enums.EditModel:         p.carHandler.HandleEditModel,
+		enums.EditYear:          p.carHandler.HandleEditYear,
+		enums.EditMileage:       p.carHandler.HandleEditMileage,
+		enums.BookingSelectSlot: p.bookingHandler.HandleBookingSelectSlot,
+		enums.BookingWorkText:   p.bookingHandler.HandleBookingWorkText,
+		enums.AdminMessageUser:  p.requireAdminState(p.adminHandler.HandleAdminMessageUser),
+	}
+}
+
+func (p *Processor) actionHandlers() map[enums.Action]actionHandler {
+	return map[enums.Action]actionHandler{
+		enums.Register:             p.carHandler.HandleRegister,
+		enums.SaveCar:              p.carHandler.HandleSaveCar,
+		enums.ShowCar:              p.carHandler.HandleShowCar,
+		enums.SignUp:               p.bookingHandler.HandleSignUp,
+		enums.BookSlot:             p.bookingHandler.HandleBookSlot,
+		enums.BookCustom:           p.bookingHandler.HandleBookCustom,
+		enums.SelectWorkOil:        p.bookingHandler.HandleSelectWorkOil,
+		enums.SelectWorkInspection: p.bookingHandler.HandleSelectWorkInspection,
+		enums.SelectWorkCustom:     p.bookingHandler.HandleSelectWorkCustom,
+		enums.ShowHome:             p.userHandler.HandleShowHome,
+		enums.ShowActs:             p.userHandler.HandleShowActs,
+
+		enums.AdminBookingsToday:    p.requireAdmin(p.adminHandler.HandleBookingsToday),
+		enums.AdminBookingsUpcoming: p.requireAdmin(p.adminHandler.HandleBookingsUpcoming),
+		enums.AdminFreeSlots:        p.requireAdmin(p.adminHandler.HandleFreeSlots),
+		enums.AdminOpenBooking:      p.requireAdmin(p.adminHandler.HandleOpenBooking),
+		enums.AdminConfirm:          p.requireAdmin(p.adminHandler.HandleConfirm),
+		enums.AdminCancel:           p.requireAdmin(p.adminHandler.HandleCancel),
+		enums.AdminMessage:          p.requireAdmin(p.adminHandler.HandleMessage),
 	}
 }
 
@@ -86,7 +102,7 @@ func (p *Processor) ProcessNewMessage(ctx context.Context, msg *dto.MessageDetai
 			return err
 		}
 	} else {
-		err := p.handleStart(ctx, msg)
+		err := p.userHandler.HandleStart(ctx, msg)
 		if err != nil {
 			p.logger.Error("Error send message for Vk " + err.Error())
 			return err
@@ -98,7 +114,6 @@ func (p *Processor) ProcessNewMessage(ctx context.Context, msg *dto.MessageDetai
 
 // ProcessMessageEvent - обработчик эвентов
 func (p *Processor) ProcessMessageEvent(ctx context.Context, event *dto.MessageEventObject) error {
-
 	if err := p.userService.SendMessageEventAnswer(ctx, event.EventID, event.UserID, event.PeerID, nil); err != nil {
 		return fmt.Errorf("error sending message event: %w", err)
 	}
@@ -114,9 +129,8 @@ func (p *Processor) ProcessMessageEvent(ctx context.Context, event *dto.MessageE
 }
 
 func (p *Processor) handleText(ctx context.Context, msg *dto.MessageDetails) error {
-	// Если пользователь просто написал текст (например, госномер)
 	if msg.Text == "/start" || msg.Text == "Начать" {
-		return p.handleStart(ctx, msg)
+		return p.userHandler.HandleStart(ctx, msg)
 	}
 
 	user, err := p.userService.FindUser(ctx, msg.FromID)
@@ -126,25 +140,40 @@ func (p *Processor) handleText(ctx context.Context, msg *dto.MessageDetails) err
 		if err != nil {
 			return fmt.Errorf("handleText: Failed send message to user: %w", err)
 		}
+		return nil
 	}
 
-	state := user.State
-	handle, ok := p.stateHandlers()[state]
+	handle, ok := p.stateHandlers()[user.State]
 	if !ok {
-		p.logger.Warn("handleState: unknown state: " + state.String())
+		p.logger.Warn("handleState: unknown state: " + user.State.String())
 		return p.userService.SendMessage(ctx, msg.FromID, msg.PeerID, "Что-то пошло не так. Напишите /start", nil)
 	}
 
-	err = handle(ctx, msg, user)
-
-	if err != nil {
+	if err = handle(ctx, msg, user); err != nil {
 		p.logger.Error("handleText: Failed handle state ")
 		return fmt.Errorf("handleText: Failed handle state: %w", err)
 	}
 	return nil
 }
 
-// handleStart - Обработка первичного сообщения
-func (p *Processor) handleStart(ctx context.Context, msg *dto.MessageDetails) error {
-	return p.userHandler.HandleStart(ctx, msg)
+func (p *Processor) requireAdmin(h actionHandler) actionHandler {
+	return func(ctx context.Context, event *dto.MessageEventObject) error {
+		user, err := p.userService.FindUser(ctx, event.UserID)
+		if err != nil || !user.IsAdmin() {
+			return p.userService.SendMessage(ctx, event.UserID, event.PeerID,
+				"Недостаточно прав.", nil)
+		}
+		return h(ctx, event)
+	}
+}
+
+func (p *Processor) requireAdminState(h stateHandler) stateHandler {
+	return func(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
+		if !user.IsAdmin() {
+			_ = p.userService.UpdateState(ctx, user.VkID, enums.Idle)
+			return p.userService.SendMessage(ctx, msg.FromID, msg.PeerID,
+				"Недостаточно прав.", nil)
+		}
+		return h(ctx, msg, user)
+	}
 }

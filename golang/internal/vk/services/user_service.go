@@ -71,7 +71,7 @@ func (s *UserService) AddUser(ctx context.Context, FromID int) error {
 		VkID:      userVk.ID,
 		FirstName: userVk.FirstName,
 		LastName:  userVk.LastName,
-		Role:      "Customer",
+		Role:      domain.RoleClient,
 		CreatedAt: now,
 		UpdatedAt: now,
 	}

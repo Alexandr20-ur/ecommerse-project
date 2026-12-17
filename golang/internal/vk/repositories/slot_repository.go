@@ -112,6 +112,19 @@ func (r *SlotRepository) MarkBooked(ctx context.Context, q database.Querier, id 
 	return tag.RowsAffected() == 1, nil
 }
 
+// MarkFree освобождает забронированный слот.
+func (r *SlotRepository) MarkFree(ctx context.Context, q database.Querier, id uuid.UUID) error {
+	_, err := q.Exec(ctx, `
+		UPDATE vk.slots
+		SET status = $1, updated_at = NOW()
+		WHERE id = $2
+	`, domain.SlotStatusFree, id)
+	if err != nil {
+		return fmt.Errorf("SlotRepository.MarkFree: %w", err)
+	}
+	return nil
+}
+
 func scanSlots(rows pgx.Rows) ([]domain.Slot, error) {
 	var slots []domain.Slot
 	for rows.Next() {

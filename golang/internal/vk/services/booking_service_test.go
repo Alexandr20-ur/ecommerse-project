@@ -71,6 +71,28 @@ func TestBuildSlotsKeyboard_WithoutCustom(t *testing.T) {
 	}
 }
 
+func TestBuildWorksKeyboard_Payloads(t *testing.T) {
+	s := &BookingService{}
+	kb := s.BuildWorksKeyboard()
+	if len(kb.Buttons) != 3 {
+		t.Fatalf("rows = %d, want 3", len(kb.Buttons))
+	}
+
+	var payload map[string]string
+	if err := json.Unmarshal([]byte(kb.Buttons[0][0].Action.Payload), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload["action"] != enums.SelectWorkOil.String() {
+		t.Fatalf("oil action = %q", payload["action"])
+	}
+	if err := json.Unmarshal([]byte(kb.Buttons[2][0].Action.Payload), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload["action"] != enums.SelectWorkCustom.String() {
+		t.Fatalf("custom action = %q", payload["action"])
+	}
+}
+
 func TestFilterUpcomingSlots(t *testing.T) {
 	now := at(2026, 12, 17, 13)
 

@@ -17,6 +17,7 @@ import (
 type BookingUserService interface {
 	FindUser(ctx context.Context, userID int) (*domain.User, error)
 	UpdateState(ctx context.Context, vkUserID int, state enums.State) error
+	UpdateTmpData(ctx context.Context, vkUserID int, data domain.TempData) error
 	SendMessage(ctx context.Context, userID, peerID int, text string, keyboard *dto.Keyboard) error
 }
 
@@ -29,8 +30,10 @@ type BookingCarService interface {
 type BookingSlotsService interface {
 	GetNearestFreeSlots(ctx context.Context) ([]domain.Slot, error)
 	GetFreeSlotsByDate(ctx context.Context, date time.Time) ([]domain.Slot, error)
-	BookSlot(ctx context.Context, vkUserID int, slotID uuid.UUID) (*domain.Slot, error)
+	EnsureSlotFree(ctx context.Context, slotID uuid.UUID) (*domain.Slot, error)
+	BookSlot(ctx context.Context, vkUserID int, slotID uuid.UUID, workType, workRequest string) (*domain.Slot, error)
 	BuildSlotsKeyboard(slots []domain.Slot, withCustom bool) *dto.Keyboard
+	BuildWorksKeyboard() *dto.Keyboard
 }
 
 // BookingHomeSender — возврат на главную после брони.
@@ -90,7 +93,7 @@ func (h *BookingHandler) HandleSignUp(ctx context.Context, event *dto.MessageEve
 		"Выберите удобное окно для записи на ТО:", keyboard)
 }
 
-// HandleBookSlot — бронь выбранного окна.
+// HandleBookSlot — сохраняет окно и предлагает выбрать работы.
 func (h *BookingHandler) HandleBookSlot(ctx context.Context, event *dto.MessageEventObject) error {
 	if event.Payload.ID == "" {
 		return h.userService.SendMessage(ctx, event.UserID, event.PeerID,
@@ -103,7 +106,8 @@ func (h *BookingHandler) HandleBookSlot(ctx context.Context, event *dto.MessageE
 			"Некорректное окно. Откройте запись заново.", nil)
 	}
 
-	if _, err := h.bookingService.BookSlot(ctx, event.UserID, slotID); err != nil {
+	slot, err := h.bookingService.EnsureSlotFree(ctx, slotID)
+	if err != nil {
 		if strings.Contains(err.Error(), "slot unavailable") || strings.Contains(err.Error(), "slot not found") {
 			slots, slotsErr := h.bookingService.GetNearestFreeSlots(ctx)
 			if slotsErr != nil {
@@ -116,8 +120,104 @@ func (h *BookingHandler) HandleBookSlot(ctx context.Context, event *dto.MessageE
 		return fmt.Errorf("[HandleBookSlot]: %w", err)
 	}
 
-	// После брони сразу главная — там будет видна ближайшая запись.
-	return h.homeService.SendHome(ctx, event.UserID, event.PeerID)
+	user, err := h.userService.FindUser(ctx, event.UserID)
+	if err != nil {
+		return fmt.Errorf("[HandleBookSlot] find user: %w", err)
+	}
+
+	user.TempData.Set(domain.TempBookingSlotID, slotID.String())
+	if err := h.userService.UpdateTmpData(ctx, user.VkID, user.TempData); err != nil {
+		return fmt.Errorf("[HandleBookSlot] save temp: %w", err)
+	}
+
+	return h.userService.SendMessage(ctx, event.UserID, event.PeerID,
+		fmt.Sprintf("Окно %s. Какие работы нужны?", slot.DisplayString()),
+		h.bookingService.BuildWorksKeyboard())
+}
+
+// HandleSelectWorkOil — бронь с заменой масла.
+func (h *BookingHandler) HandleSelectWorkOil(ctx context.Context, event *dto.MessageEventObject) error {
+	return h.completeBooking(ctx, event.UserID, event.PeerID, domain.WorkTypeOil, "Замена масла")
+}
+
+// HandleSelectWorkInspection — бронь с первичным осмотром.
+func (h *BookingHandler) HandleSelectWorkInspection(ctx context.Context, event *dto.MessageEventObject) error {
+	return h.completeBooking(ctx, event.UserID, event.PeerID, domain.WorkTypeInspection, "Первичный осмотр")
+}
+
+// HandleSelectWorkCustom — переход к вводу текста работ.
+func (h *BookingHandler) HandleSelectWorkCustom(ctx context.Context, event *dto.MessageEventObject) error {
+	user, err := h.userService.FindUser(ctx, event.UserID)
+	if err != nil {
+		return fmt.Errorf("[HandleSelectWorkCustom] find user: %w", err)
+	}
+	if user.TempData.Get(domain.TempBookingSlotID) == "" {
+		return h.userService.SendMessage(ctx, event.UserID, event.PeerID,
+			"Сначала выберите окно записи.", nil)
+	}
+
+	if err := h.userService.UpdateState(ctx, user.VkID, enums.BookingWorkText); err != nil {
+		return fmt.Errorf("[HandleSelectWorkCustom] update state: %w", err)
+	}
+
+	return h.userService.SendMessage(ctx, event.UserID, event.PeerID,
+		"Кратко опишите, какие работы нужны:", nil)
+}
+
+// HandleBookingWorkText — текст работ → финальная бронь.
+func (h *BookingHandler) HandleBookingWorkText(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
+	text := strings.TrimSpace(msg.Text)
+	if text == "" {
+		return h.userService.SendMessage(ctx, msg.FromID, msg.PeerID,
+			"Напишите, какие работы нужны, текстом:", nil)
+	}
+	if len([]rune(text)) > 500 {
+		return h.userService.SendMessage(ctx, msg.FromID, msg.PeerID,
+			"Слишком длинный текст. Сократите до 500 символов:", nil)
+	}
+
+	return h.completeBooking(ctx, msg.FromID, msg.PeerID, domain.WorkTypeCustom, text)
+}
+
+func (h *BookingHandler) completeBooking(
+	ctx context.Context,
+	vkUserID, peerID int,
+	workType, workRequest string,
+) error {
+	user, err := h.userService.FindUser(ctx, vkUserID)
+	if err != nil {
+		return fmt.Errorf("[completeBooking] find user: %w", err)
+	}
+
+	rawSlotID := user.TempData.Get(domain.TempBookingSlotID)
+	if rawSlotID == "" {
+		return h.userService.SendMessage(ctx, vkUserID, peerID,
+			"Сначала выберите окно записи.", nil)
+	}
+
+	slotID, err := uuid.Parse(rawSlotID)
+	if err != nil {
+		return h.userService.SendMessage(ctx, vkUserID, peerID,
+			"Окно устарело. Откройте запись заново.", nil)
+	}
+
+	if _, err := h.bookingService.BookSlot(ctx, vkUserID, slotID, workType, workRequest); err != nil {
+		if strings.Contains(err.Error(), "slot unavailable") || strings.Contains(err.Error(), "slot not found") {
+			slots, slotsErr := h.bookingService.GetNearestFreeSlots(ctx)
+			if slotsErr != nil {
+				return fmt.Errorf("[completeBooking] refresh slots: %w", slotsErr)
+			}
+			return h.userService.SendMessage(ctx, vkUserID, peerID,
+				"Это окно уже занято. Выберите другое:",
+				h.bookingService.BuildSlotsKeyboard(slots, true))
+		}
+		return fmt.Errorf("[completeBooking]: %w", err)
+	}
+
+	_ = h.userService.SendMessage(ctx, vkUserID, peerID,
+		"Запись оформлена. Работы: "+domain.WorkTypeLabel(workType, workRequest), nil)
+
+	return h.homeService.SendHome(ctx, vkUserID, peerID)
 }
 
 // HandleBookCustom — переход к вводу своей даты.

@@ -79,3 +79,8 @@ func (h *UserHandler) HandleShowActs(ctx context.Context, event *dto.MessageEven
 	return h.homeService.SendMessage(ctx, event.UserID, event.PeerID,
 		"История актов скоро будет доступна. Напишите /start, чтобы вернуться на главную.", nil)
 }
+
+// HandleIdle — пользователь в idle написал текст: возвращаем на главную.
+func (h *UserHandler) HandleIdle(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
+	return h.homeService.SendHome(ctx, msg.FromID, msg.PeerID)
+}
