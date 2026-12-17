@@ -11,36 +11,6 @@ import (
 	"strconv"
 )
 
-type stateHandler func(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error
-
-func (p *Processor) stateHandlers() map[enums.State]stateHandler {
-	return map[enums.State]stateHandler{
-		enums.Idle:        p.handleIdle,
-		enums.RegPlate:    p.handleRegPlate,
-		enums.RegBrand:    p.handleRegBrand,
-		enums.RegModel:    p.handleRegModel,
-		enums.RegYear:     p.handleRegYear,
-		enums.RegMileage:  p.handleRegMileage,
-		enums.EditPlate:   p.handleEditPlate,
-		enums.EditBrand:   p.handleEditBrand,
-		enums.EditModel:   p.handleEditModel,
-		enums.EditYear:    p.handleEditYear,
-		enums.EditMileage: p.handleEditMileage,
-	}
-}
-
-func (p *Processor) handleState(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
-	state := user.State
-
-	h, ok := p.stateHandlers()[state]
-	if !ok {
-		p.logger.Warn("handleState: unknown state: " + state.String())
-		return p.service.SendMessage(ctx, msg.FromID, msg.PeerID, "Что-то пошло не так. Напишите /start", nil)
-	}
-
-	return h(ctx, msg, user)
-}
-
 // Обработчик главной
 func (p *Processor) handleIdle(ctx context.Context, msg *dto.MessageDetails, user *domain.User) error {
 	p.logger.Info("handleIdle: not implemented yet")
@@ -52,7 +22,7 @@ func (p *Processor) handleRegPlate(ctx context.Context, msg *dto.MessageDetails,
 	plate := validation.NormalizePlate(msg.Text)
 
 	if !validation.IsValidPlate(plate) {
-		return p.service.SendMessage(ctx, msg.FromID, msg.PeerID,
+		return p.userService.SendMessage(ctx, msg.FromID, msg.PeerID,
 			"Похоже, это не госномер. Введите в формате А123БВ77 "+
 				"(буквы только АВЕКМНОРСТУХ):", nil)
 	}
@@ -60,16 +30,16 @@ func (p *Processor) handleRegPlate(ctx context.Context, msg *dto.MessageDetails,
 	user.TempData.Set("reg_plate", plate)
 
 	// Обновляем дату
-	if err := p.service.UpdateTmpData(ctx, user.VkID, user.TempData); err != nil {
+	if err := p.userService.UpdateTmpData(ctx, user.VkID, user.TempData); err != nil {
 		return fmt.Errorf("handleRegPlate(vk_id=%d): save temp_data: %w", user.VkID, err)
 	}
 
 	// Обновляем состояние пользователя
-	if err := p.service.UpdateState(ctx, user.VkID, enums.RegBrand); err != nil {
+	if err := p.userService.UpdateState(ctx, user.VkID, enums.RegBrand); err != nil {
 		return fmt.Errorf("handleRegPlate(vk_id=%d): update state: %w", user.VkID, err)
 	}
 
-	return p.service.SendMessage(ctx, msg.FromID, msg.PeerID,
+	return p.carService.SendMessage(ctx, msg.FromID, msg.PeerID,
 		"Отлично. Теперь введите марку авто:", nil)
 }
 
@@ -79,16 +49,16 @@ func (p *Processor) handleRegBrand(ctx context.Context, msg *dto.MessageDetails,
 
 	// Обновляем дату
 	user.TempData.Set("reg_brand", brand)
-	if err := p.service.UpdateTmpData(ctx, user.VkID, user.TempData); err != nil {
+	if err := p.userService.UpdateTmpData(ctx, user.VkID, user.TempData); err != nil {
 		return fmt.Errorf("handleRegBrand(vk_id=%d): save temp_data: %w", user.VkID, err)
 	}
 
 	// Обновляем состояние пользователя
-	if err := p.service.UpdateState(ctx, user.VkID, enums.RegModel); err != nil {
+	if err := p.userService.UpdateState(ctx, user.VkID, enums.RegModel); err != nil {
 		return fmt.Errorf("handleRegBrand(vk_id=%d): update state: %w", user.VkID, err)
 	}
 
-	return p.service.SendMessage(ctx, msg.FromID, msg.PeerID,
+	return p.carService.SendMessage(ctx, msg.FromID, msg.PeerID,
 		"Отлично. Теперь введите модель авто:", nil)
 }
 
@@ -98,16 +68,16 @@ func (p *Processor) handleRegModel(ctx context.Context, msg *dto.MessageDetails,
 
 	// Обновляем дату
 	user.TempData.Set("reg_model", model)
-	if err := p.service.UpdateTmpData(ctx, user.VkID, user.TempData); err != nil {
+	if err := p.userService.UpdateTmpData(ctx, user.VkID, user.TempData); err != nil {
 		return fmt.Errorf("handleRegModel(vk_id=%d): save temp_data: %w", user.VkID, err)
 	}
 
 	// Обновляем состояние пользователя
-	if err := p.service.UpdateState(ctx, user.VkID, enums.RegYear); err != nil {
+	if err := p.userService.UpdateState(ctx, user.VkID, enums.RegYear); err != nil {
 		return fmt.Errorf("handleRegModel(vk_id=%d): update state: %w", user.VkID, err)
 	}
 
-	return p.service.SendMessage(ctx, msg.FromID, msg.PeerID,
+	return p.carService.SendMessage(ctx, msg.FromID, msg.PeerID,
 		"Отлично. Теперь введите год авто:", nil)
 }
 
@@ -117,16 +87,16 @@ func (p *Processor) handleRegYear(ctx context.Context, msg *dto.MessageDetails, 
 
 	// Обновляем дату
 	user.TempData.Set("reg_year", year)
-	if err := p.service.UpdateTmpData(ctx, user.VkID, user.TempData); err != nil {
+	if err := p.userService.UpdateTmpData(ctx, user.VkID, user.TempData); err != nil {
 		return fmt.Errorf("handleRegYear(vk_id=%d): save temp_data: %w", user.VkID, err)
 	}
 
 	// Обновляем состояние пользователя
-	if err := p.service.UpdateState(ctx, user.VkID, enums.RegMileage); err != nil {
+	if err := p.userService.UpdateState(ctx, user.VkID, enums.RegMileage); err != nil {
 		return fmt.Errorf("handleRegYear(vk_id=%d): update state: %w", user.VkID, err)
 	}
 
-	return p.service.SendMessage(ctx, msg.FromID, msg.PeerID,
+	return p.carService.SendMessage(ctx, msg.FromID, msg.PeerID,
 		"Отлично. Теперь введите ваш пробег:", nil)
 }
 
@@ -136,12 +106,12 @@ func (p *Processor) handleRegMileage(ctx context.Context, msg *dto.MessageDetail
 
 	// Обновляем дату
 	user.TempData.Set("reg_mileage", mileageStr)
-	if err := p.service.UpdateTmpData(ctx, user.VkID, user.TempData); err != nil {
+	if err := p.userService.UpdateTmpData(ctx, user.VkID, user.TempData); err != nil {
 		return fmt.Errorf("handleRegYear(vk_id=%d): save temp_data: %w", user.VkID, err)
 	}
 
 	// Обновляем состояние пользователя
-	if err := p.service.UpdateState(ctx, user.VkID, enums.RegisterCar); err != nil {
+	if err := p.userService.UpdateState(ctx, user.VkID, enums.RegisterCar); err != nil {
 		return fmt.Errorf("handleRegYear(vk_id=%d): update state: %w", user.VkID, err)
 	}
 
@@ -178,7 +148,7 @@ func (p *Processor) handleRegMileage(ctx context.Context, msg *dto.MessageDetail
 		Mileage:      mileage,
 	}
 
-	return p.SendTemplate(
+	return p.carService.SendTemplate(
 		ctx,
 		msg.FromID,
 		msg.PeerID,

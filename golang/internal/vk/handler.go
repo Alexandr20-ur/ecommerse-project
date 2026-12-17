@@ -2,6 +2,7 @@ package vk
 
 import (
 	"context"
+	"ecommerce/internal/config"
 	"ecommerce/internal/vk/enums"
 	"ecommerce/pkg/log"
 	"ecommerce/pkg/vk/dto"
@@ -11,17 +12,23 @@ import (
 	"time"
 )
 
-type Handler struct {
-	logger    *log.Logger
-	service   *Service
-	processor *Processor
+// MessageProcessor - интерфейс поставки данных
+type MessageProcessor interface {
+	ProcessNewMessage(ctx context.Context, msg *dto.MessageDetails) error
+	ProcessMessageEvent(ctx context.Context, event *dto.MessageEventObject) error
 }
 
-func NewHandler(logger *log.Logger, service *Service, processor *Processor) *Handler {
+type Handler struct {
+	logger    *log.Logger
+	processor MessageProcessor
+	config    *config.VKConfig
+}
+
+func NewHandler(logger *log.Logger, processor MessageProcessor, config *config.VKConfig) *Handler {
 	return &Handler{
 		logger,
-		service,
 		processor,
+		config,
 	}
 }
 
@@ -38,7 +45,7 @@ func (h *Handler) Handler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	//Защита от подделки токена
-	if h.service.config.AccessToken != message.Secret {
+	if h.config.AccessToken != message.Secret {
 		h.logger.Error("Invalid access token")
 		return
 	}

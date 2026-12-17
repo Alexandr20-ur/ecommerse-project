@@ -8,7 +8,10 @@ const (
 	SaveCar  Action = "SaveCar"
 	EditCar  Action = "EditCar"
 	ShowActs Action = "ShowActs"
-	SignUp   Action = "SignUp" // Записаться
+	SignUp   Action = "SignUp" // Старт записи на ТО — показать окна
+
+	BookSlot   Action = "BookSlot"   // Выбрать конкретное окно
+	BookCustom Action = "BookCustom" // Ввести свою дату
 )
 
 func (a Action) String() string {

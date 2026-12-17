@@ -19,7 +19,7 @@ const (
 	EditYear    State = "edit_year"
 	EditMileage State = "edit_mileage"
 
-	BookingSelectSlot State = "booking_select_slot" //Выбор дня записи
+	BookingSelectSlot State = "booking_select_slot" // Ждём ввод даты записи (ДД.ММ.ГГГГ)
 )
 
 func (s State) String() string {

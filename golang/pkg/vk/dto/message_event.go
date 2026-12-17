@@ -19,6 +19,7 @@ type MessageEventObject struct {
 // Payload Команда действия, используем как роут экшен
 type Payload struct {
 	Action enums.Action `json:"action"`
+	ID     string       `json:"id,omitempty"` // например slot_id при BookSlot
 }
 
 type SendMessageEventAnswer struct {
@@ -29,18 +30,9 @@ type SendMessageEventAnswer struct {
 }
 
 type EventData struct {
-	*ShowSnackbar `json:"show_snackbar"`
-	*OpenLink     `json:"open_link"`
-}
-
-type ShowSnackbar struct {
 	Type string `json:"type"`
-	Text string `json:"text"`
-}
-
-type OpenLink struct {
-	Type string `json:"type"`
-	Link string `json:"link"`
+	Text string `json:"text,omitempty"`
+	Link string `json:"link,omitempty"`
 }
 
 func (event *SendMessageEventAnswer) Encode() string {

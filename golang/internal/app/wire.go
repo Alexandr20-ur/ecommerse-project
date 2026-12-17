@@ -8,6 +8,8 @@ import (
 	"ecommerce/internal/jwt"
 	"ecommerce/internal/product"
 	"ecommerce/internal/vk"
+	"ecommerce/internal/vk/handlers"
+	"ecommerce/internal/vk/services"
 	"ecommerce/pkg/log"
 	vkClient "ecommerce/pkg/vk/client"
 	"ecommerce/pkg/vk/templates"
@@ -26,10 +28,18 @@ func initApp(
 		vkClient.NewClient,
 		templates.New,
 
+		//handlers
+		handlers.NewCarHandler,
+		handlers.NewUserHandler,
+		handlers.NewBookingHandler,
+
 		// 2. Провайдеры для сервисов
 		auth.NewAuthService,
 		product.NewService,
-		vk.NewService,
+		services.NewBaseService,
+		services.NewUserService,
+		services.NewCarService,
+		services.NewBookingService,
 		NewServices,
 
 		// 3. Обработчики
@@ -47,7 +57,8 @@ func initApp(
 
 		// 4. Как достать нужные поля для зависимостей
 		wire.FieldsOf(new(*config.Config), "JWT", "VK"),
-		wire.FieldsOf(new(*Repositories), "Product", "User", "VkUser", "VkCar"),
+		wire.FieldsOf(new(*Repositories), "Product", "User", "VkUser", "VkCar", "VkSlot", "VkAppointment"),
+		wire.Bind(new(vk.MessageProcessor), new(*vk.Processor)),
 		wire.Struct(new(AppContainer), "*"),
 	)
 
