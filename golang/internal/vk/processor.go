@@ -47,9 +47,12 @@ func (p *Processor) actionHandlers() map[enums.Action]actionHandler {
 	return map[enums.Action]actionHandler{
 		enums.Register:   p.carHandler.HandleRegister,
 		enums.SaveCar:    p.carHandler.HandleSaveCar,
+		enums.ShowCar:    p.carHandler.HandleShowCar,
 		enums.SignUp:     p.bookingHandler.HandleSignUp,
 		enums.BookSlot:   p.bookingHandler.HandleBookSlot,
 		enums.BookCustom: p.bookingHandler.HandleBookCustom,
+		enums.ShowHome:   p.userHandler.HandleShowHome,
+		enums.ShowActs:   p.userHandler.HandleShowActs,
 	}
 }
 
@@ -143,31 +146,5 @@ func (p *Processor) handleText(ctx context.Context, msg *dto.MessageDetails) err
 
 // handleStart - Обработка первичного сообщения
 func (p *Processor) handleStart(ctx context.Context, msg *dto.MessageDetails) error {
-	p.logger.Info(fmt.Sprintf("User started bot %d", msg.FromID))
-
-	user, err := p.userService.FindUser(ctx, msg.FromID)
-	if err != nil {
-		return fmt.Errorf("[HandleStart]: user not found :id %d : %w", msg.FromID, err)
-	}
-
-	if user == nil {
-		p.logger.Info("Adding a user to the database")
-		err = p.userService.AddUser(ctx, msg.FromID)
-		if err != nil {
-			return fmt.Errorf("[HandleStart]: failed to add user: %w", err)
-		}
-
-		return p.userService.SendWelcome(ctx, msg.FromID, msg.PeerID)
-	}
-
-	car, err := p.carService.FindCar(ctx, user.ID)
-	if err != nil {
-		return fmt.Errorf("[HandleStart]: car not found: %w", err)
-	}
-
-	if car == nil {
-		return p.userService.SendWelcome(ctx, msg.FromID, msg.PeerID)
-	}
-
-	return p.carService.SendCar(ctx, msg.FromID, msg.PeerID, car)
+	return p.userHandler.HandleStart(ctx, msg)
 }

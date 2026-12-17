@@ -62,13 +62,22 @@ func (f *fakeCarService) FindCar(ctx context.Context, userID uuid.UUID) (*domain
 }
 
 type fakeBookingService struct {
-	nearest       []domain.Slot
-	nearestErr    error
-	byDate        []domain.Slot
-	byDateErr     error
-	booked        *domain.Slot
-	bookErr       error
+	nearest        []domain.Slot
+	nearestErr     error
+	byDate         []domain.Slot
+	byDateErr      error
+	booked         *domain.Slot
+	bookErr        error
 	lastWithCustom bool
+}
+
+type fakeHomeService struct {
+	homeCalls int
+}
+
+func (f *fakeHomeService) SendHome(ctx context.Context, vkUserID, peerID int) error {
+	f.homeCalls++
+	return nil
 }
 
 func (f *fakeBookingService) GetNearestFreeSlots(ctx context.Context) ([]domain.Slot, error) {
@@ -97,9 +106,18 @@ func testBookingLogger(t *testing.T) *log.Logger {
 	return logger
 }
 
-func newBookingHandlerForTest(t *testing.T, users *fakeUserService, cars *fakeCarService, booking *fakeBookingService) *BookingHandler {
+func newBookingHandlerForTest(
+	t *testing.T,
+	users *fakeUserService,
+	cars *fakeCarService,
+	booking *fakeBookingService,
+	home *fakeHomeService,
+) *BookingHandler {
 	t.Helper()
-	return NewBookingHandler(testBookingLogger(t), users, cars, booking)
+	if home == nil {
+		home = &fakeHomeService{}
+	}
+	return NewBookingHandler(testBookingLogger(t), users, cars, booking, home)
 }
 
 func TestParseBookingDate(t *testing.T) {
@@ -136,7 +154,7 @@ func TestHandleSignUp_NoCar(t *testing.T) {
 	users := &fakeUserService{user: &domain.User{ID: uuid.New(), VkID: 42}}
 	cars := &fakeCarService{err: errors.New("not found")}
 	booking := &fakeBookingService{}
-	h := newBookingHandlerForTest(t, users, cars, booking)
+	h := newBookingHandlerForTest(t, users, cars, booking, nil)
 
 	err := h.HandleSignUp(context.Background(), &dto.MessageEventObject{UserID: 42, PeerID: 42})
 	if err != nil {
@@ -153,7 +171,7 @@ func TestHandleSignUp_ShowsSlots(t *testing.T) {
 	booking := &fakeBookingService{
 		nearest: []domain.Slot{{ID: uuid.New(), SlotDate: time.Now(), StartTime: time.Now().Add(time.Hour)}},
 	}
-	h := newBookingHandlerForTest(t, users, cars, booking)
+	h := newBookingHandlerForTest(t, users, cars, booking, nil)
 
 	err := h.HandleSignUp(context.Background(), &dto.MessageEventObject{UserID: 42, PeerID: 42})
 	if err != nil {
@@ -172,7 +190,7 @@ func TestHandleSignUp_ShowsSlots(t *testing.T) {
 
 func TestHandleBookSlot_EmptyID(t *testing.T) {
 	users := &fakeUserService{}
-	h := newBookingHandlerForTest(t, users, &fakeCarService{}, &fakeBookingService{})
+	h := newBookingHandlerForTest(t, users, &fakeCarService{}, &fakeBookingService{}, nil)
 
 	err := h.HandleBookSlot(context.Background(), &dto.MessageEventObject{
 		UserID: 1, PeerID: 1, Payload: dto.Payload{Action: enums.BookSlot},
@@ -191,7 +209,7 @@ func TestHandleBookSlot_Unavailable(t *testing.T) {
 		bookErr: errors.New("slot unavailable"),
 		nearest: []domain.Slot{{ID: uuid.New()}},
 	}
-	h := newBookingHandlerForTest(t, users, &fakeCarService{}, booking)
+	h := newBookingHandlerForTest(t, users, &fakeCarService{}, booking, nil)
 	slotID := uuid.New()
 
 	err := h.HandleBookSlot(context.Background(), &dto.MessageEventObject{
@@ -208,13 +226,14 @@ func TestHandleBookSlot_Unavailable(t *testing.T) {
 
 func TestHandleBookSlot_Success(t *testing.T) {
 	users := &fakeUserService{}
+	home := &fakeHomeService{}
 	slot := &domain.Slot{
 		ID:        uuid.New(),
 		SlotDate:  time.Date(2026, 12, 20, 0, 0, 0, 0, time.Local),
 		StartTime: time.Date(2026, 12, 20, 10, 0, 0, 0, time.Local),
 	}
 	booking := &fakeBookingService{booked: slot}
-	h := newBookingHandlerForTest(t, users, &fakeCarService{}, booking)
+	h := newBookingHandlerForTest(t, users, &fakeCarService{}, booking, home)
 
 	err := h.HandleBookSlot(context.Background(), &dto.MessageEventObject{
 		UserID: 1, PeerID: 1,
@@ -223,17 +242,14 @@ func TestHandleBookSlot_Success(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(users.messages[0].text, "Вы записаны на ТО") {
-		t.Fatalf("text = %q", users.messages[0].text)
-	}
-	if !strings.Contains(users.messages[0].text, "20.12.2026 в 10:00") {
-		t.Fatalf("text missing datetime: %q", users.messages[0].text)
+	if home.homeCalls != 1 {
+		t.Fatalf("SendHome calls = %d, want 1", home.homeCalls)
 	}
 }
 
 func TestHandleBookCustom(t *testing.T) {
 	users := &fakeUserService{user: &domain.User{ID: uuid.New(), VkID: 7}}
-	h := newBookingHandlerForTest(t, users, &fakeCarService{}, &fakeBookingService{})
+	h := newBookingHandlerForTest(t, users, &fakeCarService{}, &fakeBookingService{}, nil)
 
 	err := h.HandleBookCustom(context.Background(), &dto.MessageEventObject{UserID: 7, PeerID: 7})
 	if err != nil {
@@ -249,7 +265,7 @@ func TestHandleBookCustom(t *testing.T) {
 
 func TestHandleBookingSelectSlot_InvalidDate(t *testing.T) {
 	users := &fakeUserService{}
-	h := newBookingHandlerForTest(t, users, &fakeCarService{}, &fakeBookingService{})
+	h := newBookingHandlerForTest(t, users, &fakeCarService{}, &fakeBookingService{}, nil)
 	user := &domain.User{VkID: 1}
 
 	err := h.HandleBookingSelectSlot(context.Background(), &dto.MessageDetails{
@@ -265,7 +281,7 @@ func TestHandleBookingSelectSlot_InvalidDate(t *testing.T) {
 
 func TestHandleBookingSelectSlot_PastDate(t *testing.T) {
 	users := &fakeUserService{}
-	h := newBookingHandlerForTest(t, users, &fakeCarService{}, &fakeBookingService{})
+	h := newBookingHandlerForTest(t, users, &fakeCarService{}, &fakeBookingService{}, nil)
 	user := &domain.User{VkID: 1}
 
 	err := h.HandleBookingSelectSlot(context.Background(), &dto.MessageDetails{
@@ -284,7 +300,7 @@ func TestHandleBookingSelectSlot_ShowsDaySlots(t *testing.T) {
 	booking := &fakeBookingService{
 		byDate: []domain.Slot{{ID: uuid.New()}},
 	}
-	h := newBookingHandlerForTest(t, users, &fakeCarService{}, booking)
+	h := newBookingHandlerForTest(t, users, &fakeCarService{}, booking, nil)
 	user := &domain.User{VkID: 5}
 
 	future := time.Now().AddDate(0, 0, 3).Format("02.01.2006")

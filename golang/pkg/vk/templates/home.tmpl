@@ -1,0 +1,17 @@
+{{ if .FirstName -}}
+👋 {{ .FirstName }}, добро пожаловать в АвтоМастер!
+{{ else -}}
+👋 Добро пожаловать в АвтоМастер!
+{{ end }}
+
+{{ if .HasCar -}}
+🚗 {{ .Car.Brand }} {{ .Car.Model }} · {{ .Car.LicensePlate }}
+{{ if .HasAppointment -}}
+📅 Ближайшая запись: {{ .Appointment.Display }}
+{{ else -}}
+📅 Записи на ТО пока нет
+{{ end }}
+{{ else -}}
+Пока нет зарегистрированного автомобиля.
+{{ end }}
+Выберите действие:

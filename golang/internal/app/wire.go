@@ -40,6 +40,7 @@ func initApp(
 		services.NewUserService,
 		services.NewCarService,
 		services.NewBookingService,
+		services.NewHomeService,
 		NewServices,
 
 		// 3. Обработчики
@@ -59,6 +60,14 @@ func initApp(
 		wire.FieldsOf(new(*config.Config), "JWT", "VK"),
 		wire.FieldsOf(new(*Repositories), "Product", "User", "VkUser", "VkCar", "VkSlot", "VkAppointment"),
 		wire.Bind(new(vk.MessageProcessor), new(*vk.Processor)),
+		wire.Bind(new(handlers.CarHomeSender), new(*services.HomeService)),
+		wire.Bind(new(handlers.HomeScreen), new(*services.HomeService)),
+		wire.Bind(new(handlers.BookingHomeSender), new(*services.HomeService)),
+		wire.Bind(new(handlers.UserLookup), new(*services.UserService)),
+		wire.Bind(new(handlers.UserCarLookup), new(*services.CarService)),
+		wire.Bind(new(handlers.BookingUserService), new(*services.UserService)),
+		wire.Bind(new(handlers.BookingCarService), new(*services.CarService)),
+		wire.Bind(new(handlers.BookingSlotsService), new(*services.BookingService)),
 		wire.Struct(new(AppContainer), "*"),
 	)
 

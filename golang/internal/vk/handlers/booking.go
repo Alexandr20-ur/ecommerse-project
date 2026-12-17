@@ -13,44 +13,52 @@ import (
 	"github.com/google/uuid"
 )
 
-// bookingUserService — пользовательские операции, нужные записи на ТО.
-type bookingUserService interface {
+// BookingUserService — пользовательские операции для записи на ТО.
+type BookingUserService interface {
 	FindUser(ctx context.Context, userID int) (*domain.User, error)
 	UpdateState(ctx context.Context, vkUserID int, state enums.State) error
 	SendMessage(ctx context.Context, userID, peerID int, text string, keyboard *dto.Keyboard) error
 }
 
-// bookingCarService — проверка авто перед записью.
-type bookingCarService interface {
+// BookingCarService — проверка авто перед записью.
+type BookingCarService interface {
 	FindCar(ctx context.Context, userID uuid.UUID) (*domain.Car, error)
 }
 
-// bookingSlotsService — окна и бронь.
-type bookingSlotsService interface {
+// BookingSlotsService — окна и бронь.
+type BookingSlotsService interface {
 	GetNearestFreeSlots(ctx context.Context) ([]domain.Slot, error)
 	GetFreeSlotsByDate(ctx context.Context, date time.Time) ([]domain.Slot, error)
 	BookSlot(ctx context.Context, vkUserID int, slotID uuid.UUID) (*domain.Slot, error)
 	BuildSlotsKeyboard(slots []domain.Slot, withCustom bool) *dto.Keyboard
 }
 
+// BookingHomeSender — возврат на главную после брони.
+type BookingHomeSender interface {
+	SendHome(ctx context.Context, vkUserID, peerID int) error
+}
+
 type BookingHandler struct {
 	logger         *log.Logger
-	userService    bookingUserService
-	carService     bookingCarService
-	bookingService bookingSlotsService
+	userService    BookingUserService
+	carService     BookingCarService
+	bookingService BookingSlotsService
+	homeService    BookingHomeSender
 }
 
 func NewBookingHandler(
 	logger *log.Logger,
-	userService bookingUserService,
-	carService bookingCarService,
-	bookingService bookingSlotsService,
+	userService BookingUserService,
+	carService BookingCarService,
+	bookingService BookingSlotsService,
+	homeService BookingHomeSender,
 ) *BookingHandler {
 	return &BookingHandler{
 		logger:         logger,
 		userService:    userService,
 		carService:     carService,
 		bookingService: bookingService,
+		homeService:    homeService,
 	}
 }
 
@@ -95,8 +103,7 @@ func (h *BookingHandler) HandleBookSlot(ctx context.Context, event *dto.MessageE
 			"Некорректное окно. Откройте запись заново.", nil)
 	}
 
-	slot, err := h.bookingService.BookSlot(ctx, event.UserID, slotID)
-	if err != nil {
+	if _, err := h.bookingService.BookSlot(ctx, event.UserID, slotID); err != nil {
 		if strings.Contains(err.Error(), "slot unavailable") || strings.Contains(err.Error(), "slot not found") {
 			slots, slotsErr := h.bookingService.GetNearestFreeSlots(ctx)
 			if slotsErr != nil {
@@ -109,8 +116,8 @@ func (h *BookingHandler) HandleBookSlot(ctx context.Context, event *dto.MessageE
 		return fmt.Errorf("[HandleBookSlot]: %w", err)
 	}
 
-	return h.userService.SendMessage(ctx, event.UserID, event.PeerID,
-		fmt.Sprintf("Вы записаны на ТО: %s.\nМы ждём вас!", slot.DisplayString()), nil)
+	// После брони сразу главная — там будет видна ближайшая запись.
+	return h.homeService.SendHome(ctx, event.UserID, event.PeerID)
 }
 
 // HandleBookCustom — переход к вводу своей даты.

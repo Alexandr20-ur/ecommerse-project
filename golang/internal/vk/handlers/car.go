@@ -13,21 +13,29 @@ import (
 	"strconv"
 )
 
+// CarHomeSender — возврат на главную после сохранения авто.
+type CarHomeSender interface {
+	SendHome(ctx context.Context, vkUserID, peerID int) error
+}
+
 type CarHandler struct {
 	logger      *log.Logger
 	userService *services.UserService
 	carService  *services.CarService
+	homeService CarHomeSender
 }
 
 func NewCarHandler(
 	logger *log.Logger,
 	userService *services.UserService,
 	carService *services.CarService,
-	) *CarHandler {
+	homeService CarHomeSender,
+) *CarHandler {
 	return &CarHandler{
 		logger:      logger,
 		userService: userService,
 		carService:  carService,
+		homeService: homeService,
 	}
 }
 
@@ -232,13 +240,27 @@ func (h *CarHandler) handleEditMileage(ctx context.Context, msg *dto.MessageDeta
 	return nil
 }
 
-// HandleSaveCar - Сохраняем авто для пользователя
-func (h *CarHandler) HandleSaveCar(ctx context.Context, event *dto.MessageEventObject) error {
-
-	car, err := h.carService.SaveCar(ctx, event.UserID)
+// HandleShowCar — открыть карточку авто.
+func (h *CarHandler) HandleShowCar(ctx context.Context, event *dto.MessageEventObject) error {
+	user, err := h.userService.FindUser(ctx, event.UserID)
 	if err != nil {
-		return fmt.Errorf("[HandleSaveCar]: failed to save car: %w", err)
+		return fmt.Errorf("[HandleShowCar] find user: %w", err)
+	}
+
+	car, err := h.carService.FindCar(ctx, user.ID)
+	if err != nil {
+		return h.userService.SendMessage(ctx, event.UserID, event.PeerID,
+			"Автомобиль не найден. Напишите /start.", nil)
 	}
 
 	return h.carService.SendCar(ctx, event.UserID, event.PeerID, car)
+}
+
+// HandleSaveCar - Сохраняем авто для пользователя
+func (h *CarHandler) HandleSaveCar(ctx context.Context, event *dto.MessageEventObject) error {
+	if _, err := h.carService.SaveCar(ctx, event.UserID); err != nil {
+		return fmt.Errorf("[HandleSaveCar]: failed to save car: %w", err)
+	}
+
+	return h.homeService.SendHome(ctx, event.UserID, event.PeerID)
 }

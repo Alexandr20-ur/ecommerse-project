@@ -12,6 +12,9 @@ const (
 
 	BookSlot   Action = "BookSlot"   // Выбрать конкретное окно
 	BookCustom Action = "BookCustom" // Ввести свою дату
+
+	ShowHome Action = "ShowHome" // Экран «Главная»
+	ShowCar  Action = "ShowCar"  // Карточка авто
 )
 
 func (a Action) String() string {

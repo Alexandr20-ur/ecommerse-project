@@ -165,28 +165,19 @@ func (s *BaseService) SendCar(ctx context.Context, FromID, PeerID int, car *doma
 						Payload: helpers.MakePayload(map[string]string{"action": enums.EditCar.String()}),
 					},
 				},
-				{
-					Action: dto.Action{
-						Type:    "callback",
-						Label:   "📄 Акты",
-						Payload: helpers.MakePayload(map[string]string{"action": enums.ShowActs.String()}),
-					},
-				},
 			},
 			{
 				{
 					Action: dto.Action{
 						Type:    "callback",
-						Label:   "Записть на ТО",
-						Payload: helpers.MakePayload(map[string]string{"action": enums.SignUp.String()}),
+						Label:   "⬅️ На главную",
+						Payload: helpers.MakePayload(map[string]string{"action": enums.ShowHome.String()}),
 					},
 				},
 			},
 		},
 	}
 
-	// 3. Отправляем карточку
-	// Передаем реальную машину, а не пустую структуру
 	err := s.SendTemplate(
 		ctx,
 		FromID,
@@ -196,7 +187,7 @@ func (s *BaseService) SendCar(ctx context.Context, FromID, PeerID int, car *doma
 		keyboard,
 	)
 	if err != nil {
-		s.logger.Error("[handleSaveCar] Error sending template: " + err.Error())
+		s.logger.Error("[SendCar] Error sending template: " + err.Error())
 	}
 
 	return nil

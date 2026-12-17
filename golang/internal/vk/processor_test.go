@@ -13,12 +13,16 @@ func TestProcessor_ActionHandlersRegistered(t *testing.T) {
 	}
 
 	actions := p.actionHandlers()
+	p.userHandler = &handlers.UserHandler{}
 	required := []enums.Action{
 		enums.Register,
 		enums.SaveCar,
+		enums.ShowCar,
 		enums.SignUp,
 		enums.BookSlot,
 		enums.BookCustom,
+		enums.ShowHome,
+		enums.ShowActs,
 	}
 
 	for _, action := range required {
