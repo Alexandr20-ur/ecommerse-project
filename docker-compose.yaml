@@ -56,9 +56,34 @@ services:
       S3_USE_SSL: ${S3_USE_SSL:-false}
       SERVICE_NAME: ${SERVICE_NAME:-АвтоМастер}
       SERVICE_CITY: ${SERVICE_CITY:-Ижевск}
+      REMINDER_TZ: ${REMINDER_TZ:-Europe/Samara}
       # Не задаём пустым: иначе перекрывает PUBLIC_BASE_URL из golang/.env (godotenv).
       # При необходимости: PUBLIC_BASE_URL=https://... docker compose up
     tty: true
+
+  # Расписание: cron/reminders.crontab
+  reminders:
+    build:
+      context: ./golang
+      dockerfile: ../infra/golang/Dockerfile
+    container_name: ecommerse-reminders
+    working_dir: /app
+    volumes:
+      - ./golang:/app
+      - ./cron/reminders.crontab:/cron/reminders.crontab:ro
+    networks:
+      - app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      GO111MODULE: "on"
+      DATABASE_DSN: ${DATABASE_DSN}
+      SERVICE_NAME: ${SERVICE_NAME:-АвтоМастер}
+      SERVICE_CITY: ${SERVICE_CITY:-Ижевск}
+      REMINDER_TZ: ${REMINDER_TZ:-Europe/Samara}
+    command: ["/usr/local/bin/supercronic", "-passthrough-logs", "/cron/reminders.crontab"]
+    restart: unless-stopped
 
   postgres:
     image: postgres:17

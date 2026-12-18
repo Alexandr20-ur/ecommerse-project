@@ -9,6 +9,11 @@ RUN go install github.com/pressly/goose/v3/cmd/goose@latest
 # Установка Air
 RUN go install github.com/air-verse/air@latest
 
+# supercronic — cron в контейнере (сервис reminders)
+ARG SUPERCRONIC_URL=https://github.com/aptible/supercronic/releases/download/v0.2.33/supercronic-linux-amd64
+RUN curl -fsSL -o /usr/local/bin/supercronic "${SUPERCRONIC_URL}" \
+	&& chmod +x /usr/local/bin/supercronic
+
 WORKDIR /app
 
 # Копируем go.mod и go.sum для кеширования зависимостей

@@ -17,6 +17,7 @@ type Repositories struct {
 	VkSlot        *repositories.SlotRepository
 	VkAppointment *repositories.AppointmentRepository
 	VkAct         *repositories.ActRepository
+	VkReminder    *repositories.ReminderRepository
 }
 
 func newRepositories(pool *pgxpool.Pool) *Repositories {
@@ -29,5 +30,6 @@ func newRepositories(pool *pgxpool.Pool) *Repositories {
 		VkSlot:        repositories.NewSlotRepository(base),
 		VkAppointment: repositories.NewAppointmentRepository(base),
 		VkAct:         repositories.NewActRepository(base),
+		VkReminder:    repositories.NewReminderRepository(base),
 	}
 }

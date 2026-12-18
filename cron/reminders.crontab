@@ -1,0 +1,9 @@
+# Расписание VK-напоминаний АвтоМастер (часовой пояс контейнера / REMINDER_TZ в логике «завтра»).
+# Формат: мин час день месяц день_недели команда
+# Сервис docker compose: reminders (supercronic). Ручной запуск: make remind-appointments | remind-to
+
+# За день до визита на ТО — каждый день в 09:00
+0 9 * * * go run ./cmd/appointment_reminder
+
+# Плановое ТО раз в 6 месяцев (due из vk.reminders) — каждый день в 09:05
+5 9 * * * go run ./cmd/to_reminder

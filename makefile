@@ -28,3 +28,15 @@ stop:
 
 rebuild:
 	docker-compose up -d --build
+
+# Интервалы и команды — в cron/reminders.crontab (контейнер ecommerse-reminders).
+# Поднять планировщик: docker compose up -d reminders
+# Ручной прогон:
+remind-appointments:
+	docker exec $(GO_CONTAINER) go run ./cmd/appointment_reminder
+
+remind-to:
+	docker exec $(GO_CONTAINER) go run ./cmd/to_reminder
+
+remind-logs:
+	docker logs -f ecommerse-reminders

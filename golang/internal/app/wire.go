@@ -63,7 +63,7 @@ func initApp(
 
 		// 4. Как достать нужные поля для зависимостей
 		wire.FieldsOf(new(*config.Config), "JWT", "VK", "S3", "Service"),
-		wire.FieldsOf(new(*Repositories), "Product", "User", "VkUser", "VkCar", "VkSlot", "VkAppointment", "VkAct"),
+		wire.FieldsOf(new(*Repositories), "Product", "User", "VkUser", "VkCar", "VkSlot", "VkAppointment", "VkAct", "VkReminder"),
 		wire.Bind(new(vk.MessageProcessor), new(*vk.Processor)),
 		wire.Bind(new(handlers.CarHomeSender), new(*services.HomeService)),
 		wire.Bind(new(handlers.HomeScreen), new(*services.HomeService)),

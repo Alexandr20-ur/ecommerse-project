@@ -8,14 +8,16 @@ import (
 	"ecommerce/pkg/database"
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/google/uuid"
 )
 
 type CarService struct {
 	*BaseService
-	carRepository  *repositories.CarRepository
-	userRepository *repositories.UserRepository
+	carRepository      *repositories.CarRepository
+	userRepository     *repositories.UserRepository
+	reminderRepository *repositories.ReminderRepository
 }
 
 // NewCarService - construct
@@ -23,11 +25,13 @@ func NewCarService(
 	baseService *BaseService,
 	carRepository *repositories.CarRepository,
 	userRepository *repositories.UserRepository,
+	reminderRepository *repositories.ReminderRepository,
 ) *CarService {
 	return &CarService{
-		BaseService:    baseService,
-		carRepository:  carRepository,
-		userRepository: userRepository,
+		BaseService:        baseService,
+		carRepository:      carRepository,
+		userRepository:     userRepository,
+		reminderRepository: reminderRepository,
 	}
 }
 
@@ -61,6 +65,12 @@ func (s *CarService) AddCar(ctx context.Context, q database.Querier, FromID int)
 	err = s.carRepository.Create(ctx, q, car)
 	if err != nil {
 		return nil, fmt.Errorf("[AddCar]: DB Query timed out waiting for car: %w", err)
+	}
+
+	if s.reminderRepository != nil {
+		if err := s.reminderRepository.ScheduleNextTO(ctx, q, car.ID, time.Now()); err != nil {
+			s.logger.Error(fmt.Sprintf("[AddCar] schedule TO reminder: %v", err))
+		}
 	}
 
 	return car, nil

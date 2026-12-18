@@ -30,6 +30,7 @@ type ActService struct {
 	appointmentRepository *repositories.AppointmentRepository
 	userRepository        *repositories.UserRepository
 	carRepository         *repositories.CarRepository
+	reminderRepository    *repositories.ReminderRepository
 	store                 storage.ObjectStorage
 	serviceCfg            config.ServiceConfig
 }
@@ -40,6 +41,7 @@ func NewActService(
 	appointmentRepository *repositories.AppointmentRepository,
 	userRepository *repositories.UserRepository,
 	carRepository *repositories.CarRepository,
+	reminderRepository *repositories.ReminderRepository,
 	store storage.ObjectStorage,
 	serviceCfg config.ServiceConfig,
 ) *ActService {
@@ -48,6 +50,7 @@ func NewActService(
 		actRepository:         actRepository,
 		appointmentRepository: appointmentRepository,
 		userRepository:        userRepository,
+		reminderRepository:    reminderRepository,
 		carRepository:         carRepository,
 		store:                 store,
 		serviceCfg:            serviceCfg,
@@ -270,6 +273,12 @@ func (s *ActService) CompleteAppointment(
 		mileage := car.Mileage
 		if err := s.actRepository.CreateServiceRecord(ctx, q, car.ID, act.ID, now, desc, &mileage); err != nil {
 			return err
+		}
+
+		if s.reminderRepository != nil {
+			if err := s.reminderRepository.ScheduleNextTO(ctx, q, car.ID, now); err != nil {
+				return fmt.Errorf("schedule TO reminder: %w", err)
+			}
 		}
 
 		return s.appointmentRepository.UpdateStatus(ctx, q, appointmentID, domain.AppointmentStatusCompleted)

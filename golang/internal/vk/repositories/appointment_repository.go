@@ -155,6 +155,49 @@ func (r *AppointmentRepository) FindAdminBookingsOnDate(
 	`, domain.AppointmentStatusPending, domain.AppointmentStatusConfirmed, dayStart)
 }
 
+// FindDueForVisitReminder — активные записи на day без отправленного напоминания.
+func (r *AppointmentRepository) FindDueForVisitReminder(
+	ctx context.Context,
+	q database.Querier,
+	day time.Time,
+) ([]domain.AdminBookingView, error) {
+	dayStart := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, day.Location())
+	return r.findAdminBookings(ctx, q, `
+		SELECT
+			a.id, a.status, a.work_type, a.work_request,
+			s.slot_date, (s.slot_date + s.start_time) AS start_at,
+			u.first_name, u.last_name, u.vk_id,
+			c.brand, c.model, c.license_plate
+		FROM vk.appointments a
+		JOIN vk.slots s ON s.id = a.slot_id
+		JOIN vk.users u ON u.id = a.user_id
+		JOIN vk.cars c ON c.id = a.car_id
+		WHERE a.status IN ($1, $2)
+		  AND a.reminded_at IS NULL
+		  AND s.slot_date = $3::date
+		ORDER BY s.start_time
+	`, domain.AppointmentStatusPending, domain.AppointmentStatusConfirmed, dayStart)
+}
+
+// MarkVisitReminded ставит reminded_at, если напоминание ещё не уходило.
+func (r *AppointmentRepository) MarkVisitReminded(
+	ctx context.Context,
+	q database.Querier,
+	id uuid.UUID,
+) (bool, error) {
+	tag, err := q.Exec(ctx, `
+		UPDATE vk.appointments
+		SET reminded_at = NOW(), updated_at = NOW()
+		WHERE id = $1
+		  AND reminded_at IS NULL
+		  AND status IN ($2, $3)
+	`, id, domain.AppointmentStatusPending, domain.AppointmentStatusConfirmed)
+	if err != nil {
+		return false, fmt.Errorf("AppointmentRepository.MarkVisitReminded: %w", err)
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
 // FindAdminBookingsUpcoming — ближайшие активные записи начиная с from.
 func (r *AppointmentRepository) FindAdminBookingsUpcoming(
 	ctx context.Context,
