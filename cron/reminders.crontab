@@ -1,9 +1,12 @@
-# Расписание VK-напоминаний АвтоМастер (часовой пояс контейнера / REMINDER_TZ в логике «завтра»).
+# Расписание VK-напоминаний АвтоМастер.
+# Команды выполняются в контейнере reminders (WORKDIR=/app → смонтирован ./golang).
+# Исходники:
+#   golang/cmd/appointment_reminder/main.go
+#   golang/cmd/to_reminder/main.go
 # Формат: мин час день месяц день_недели команда
-# Сервис docker compose: reminders (supercronic). Ручной запуск: make remind-appointments | remind-to
 
 # За день до визита на ТО — каждый день в 09:00
-0 9 * * * go run ./cmd/appointment_reminder
+0 9 * * * cd /app && go run ./cmd/appointment_reminder
 
-# Плановое ТО раз в 6 месяцев (due из vk.reminders) — каждый день в 09:05
-5 9 * * * go run ./cmd/to_reminder
+# Плановое ТО раз в 6 месяцев (vk.reminders) — каждый день в 09:05
+5 9 * * * cd /app && go run ./cmd/to_reminder
